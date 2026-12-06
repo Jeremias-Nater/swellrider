@@ -277,9 +277,10 @@ function feathersIn(c){
   const lv=L(),r=rng(Math.imul(c,2246822519)^Math.imul(li+3,6151)^0xfe47),lim=lv.dist/2-4000;a=[];
   if(r()<0.85){
     const x=c*CM+800+r()*(CM-1600);let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
-    const hk=lv.g<1?1/lv.g:1,low=r()<0.16,rx=320+r()*160,ry=120+r()*50;
-    const y=top+ry+(low?350+r()*200:800+r()*500)*hk;
-    if(Math.abs(x)<lim)a.push({x,y,rx,ry,ph:r()*TAU,motes:Array.from({length:46},()=>[r()*TAU,Math.sqrt(r()),0.4+r()*0.9,r()*TAU])});
+    const hk=lv.g<1?1/lv.g:1,low=r()<0.16,rx=650+r()*300,ry=190+r()*60;
+    const y=top+ry+(low?350+r()*200:800+r()*500)*hk; // heights are for the bottom edge
+    const pr=rng(Math.round(x)^0x5eed),puffs=Array.from({length:7},(_,i)=>{const u=(i/6*2-1)*0.78+(pr()-.5)*0.12;return[u,-(1-Math.abs(u))*(0.25+pr()*0.35),(0.42+pr()*0.18)*(1-Math.abs(u)*0.45)]});
+    if(Math.abs(x)<lim)a.push({x,y,rx,ry,puffs,ph:r()*TAU,motes:Array.from({length:70},()=>[r()*TAU,Math.sqrt(r()),0.4+r()*0.9,r()*TAU])});
   }
   featherCache.set(c,a);return a;
 }
@@ -1215,19 +1216,18 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.restore()}
 
   for(let c=Math.floor(wL/CM)-1;c<=Math.floor(wR/CM)+1;c++)for(const fc of feathersIn(c)){
+    // a feather cloud: a soft cumulus of overlapping glows, with dim dust drifting slowly inside
     const sx=SX(fc.x),sy=SY(fc.y),rx=fc.rx*z,ry=fc.ry*z;
-    if(sx+rx*1.4<vx||sx-rx*1.4>vx+vw||sy+ry*1.6<vy||sy-ry*1.6>vy+vh)continue;
+    if(sx+rx*1.6<vx||sx-rx*1.6>vx+vw||sy+rx*1.4<vy||sy-rx*1.4>vy+vh)continue;
     ctx.save();ctx.globalCompositeOperation='lighter';
-    ctx.translate(sx,sy);ctx.scale(1,ry/rx);
-    const hz=ctx.createRadialGradient(0,0,0,0,0,rx*1.25);
-    hz.addColorStop(0,css(MOTEC,0.24));hz.addColorStop(0.6,css(MOTEC,0.1));hz.addColorStop(1,css(MOTEC,0));
-    ctx.fillStyle=hz;ctx.beginPath();ctx.arc(0,0,rx*1.25,0,TAU);ctx.fill();ctx.restore();
-    ctx.save();ctx.globalCompositeOperation='lighter';
-    for(const [a0,rr,sp,ph] of fc.motes){ // each mote drifts in a slow loop inside the cloud and twinkles
-      const a=a0+time*0.25*sp,mx=sx+Math.cos(a)*rr*rx+Math.sin(time*0.7+ph)*8*z,my=sy+Math.sin(a)*rr*ry+Math.cos(time*0.9+ph)*8*z;
-      const tw=0.55+0.45*Math.sin(time*(1.5+sp)+ph),mr=Math.max(1.4,(3+2.5*sp)*z);
-      ctx.fillStyle=css(MOTEC,0.18*tw);ctx.beginPath();ctx.arc(mx,my,mr*1.8,0,TAU);ctx.fill();
-      ctx.fillStyle=css(mix(MOTEC,[255,255,255],0.4),0.9*tw);ctx.beginPath();ctx.arc(mx,my,mr*0.6,0,TAU);ctx.fill()}
+    for(const [u,v,pr] of fc.puffs){const px=sx+u*rx,py=sy+v*rx*0.9+Math.sin(time*0.4+u*3)*3*z,rr=pr*rx*1.25;
+      const g=ctx.createRadialGradient(px,py,0,px,py,rr);g.addColorStop(0,css(MOTEC,0.11));g.addColorStop(0.55,css(MOTEC,0.05));g.addColorStop(1,css(MOTEC,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,rr,0,TAU);ctx.fill()}
+    for(const [a0,rr,sp,ph] of fc.motes){
+      const a=a0+time*0.18*sp,mx=sx+Math.cos(a)*rr*rx*0.9+Math.sin(time*0.5+ph)*10*z,my=sy-ry*0.15+Math.sin(a)*rr*ry*0.9+Math.cos(time*0.6+ph)*10*z;
+      const tw=0.5+0.5*Math.sin(time*(0.9+sp*0.6)+ph),mr=Math.max(1.6,(2.6+2*sp)*z);
+      const g=ctx.createRadialGradient(mx,my,0,mx,my,mr*2.2);g.addColorStop(0,css(mix(MOTEC,[255,255,255],0.5),0.55*tw));g.addColorStop(1,css(MOTEC,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(mx,my,mr*2.2,0,TAU);ctx.fill()}
     ctx.restore()}
 
   for(let c=Math.floor(wL/CH)-1;c<=Math.floor(wR/CH)+1;c++)for(const o of orbsIn(c)){
@@ -1322,14 +1322,21 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       if(q.inp.dive>0.05){ctx.strokeStyle=css(col,q.inp.dive);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*1.6,0,TAU);ctx.stroke()}
     }
     ctx.globalAlpha=1;
-    if(q.feather>0.01){ // motes from a feather cloud, circling the ball; fewer as they fall off
-      const n=Math.ceil(14*q.feather),Rm=Math.max(R,10);
+    if(q.feather>0.01){ // motes from a feather cloud gather in a small canopy above the ball, as if holding it up; fewer as they fall off
+      const n=Math.ceil(14*q.feather),Rm=Math.max(R,10),sp=Math.hypot(q.vx,q.vy)||1;
+      const cx=sx-q.vx/sp*Rm*0.55,cy=sy-Rm*2.8+q.vy/sp*Rm*0.2+Math.sin(time*1.6+q.i)*Rm*0.12; // trails a little behind
       ctx.save();ctx.globalCompositeOperation='lighter';
+      ctx.save();ctx.translate(cx,cy);ctx.scale(1,0.6); // the canopy's own soft haze, an ellipse with no hard edge
+      const hz=ctx.createRadialGradient(0,0,0,0,0,Rm*2.8);hz.addColorStop(0,css(MOTEC,0.2*q.feather));hz.addColorStop(0.6,css(MOTEC,0.07*q.feather));hz.addColorStop(1,css(MOTEC,0));
+      ctx.fillStyle=hz;ctx.beginPath();ctx.arc(0,0,Rm*2.8,0,TAU);ctx.fill();ctx.restore();
+      ctx.strokeStyle=css(MOTEC,0.16*q.feather);ctx.lineWidth=1; // faint threads down to the ball
+      for(const d of [-1,0,1]){ctx.beginPath();ctx.moveTo(cx+d*Rm*1.1,cy+Rm*0.5);ctx.quadraticCurveTo(sx+d*Rm*0.6,(cy+sy)/2,sx+d*R*0.5,sy-R*0.8);ctx.stroke()}
       for(let k=0;k<n;k++){
-        const a=time*(1.1+(k%3)*0.45)*(k%2?1:-1)+k*2.39,rr=Rm*(1.7+(k*7%5)*0.28)+Math.sin(time*2+k)*Rm*0.2;
-        const mx=sx+Math.cos(a)*rr,my=sy+Math.sin(a)*rr*0.85,al=Math.min(1,q.feather*1.6-k/14*0.5);if(al<=0)continue;
-        ctx.fillStyle=css(MOTEC,0.25*al);ctx.beginPath();ctx.arc(mx,my,Rm*0.42,0,TAU);ctx.fill();
-        ctx.fillStyle=css([255,250,255],0.9*al);ctx.beginPath();ctx.arc(mx,my,Math.max(1.8,Rm*0.15),0,TAU);ctx.fill()}
+        const al=Math.min(1,q.feather*1.6-k/14*0.5);if(al<=0)continue;
+        const ph=k*2.39,u=Math.sin(ph*1.7),w=Math.cos(ph*2.3);
+        const mx=cx+u*Rm*1.6+Math.sin(time*1.3+ph)*Rm*0.25,my=cy+w*Rm*0.6-(1-Math.abs(u))*Rm*0.35+Math.cos(time*1.1+ph)*Rm*0.2; // a dome
+        const g=ctx.createRadialGradient(mx,my,0,mx,my,Rm*0.5);g.addColorStop(0,css([255,250,255],0.7*al));g.addColorStop(0.35,css(MOTEC,0.3*al));g.addColorStop(1,css(MOTEC,0));
+        ctx.fillStyle=g;ctx.beginPath();ctx.arc(mx,my,Rm*0.5,0,TAU);ctx.fill()}
       ctx.restore()}
   }
 
