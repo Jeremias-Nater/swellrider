@@ -77,7 +77,9 @@ const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v
 
 // every connection Trystero makes goes through this class, so the page can tell
 // "never introduced" (relays) apart from "introduced, but the direct link failed" (networks)
-const attempts=[];
+const attempts=[],allPCs=[];
+// how the live connection runs: straight between the devices, or through the TURN relay
+async function linkPath(){for(const pc of allPCs){if(!['connected','completed'].includes(pc.iceConnectionState))continue;try{const st=await pc.getStats();let out=null;st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded'){const l=st.get(r.localCandidateId),m=st.get(r.remoteCandidateId);out=(l&&l.candidateType==='relay')||(m&&m.candidateType==='relay')?'relay':'direct'}});if(out)return out}catch(e){}}return null}
 const ctype=c=>{const m=/ typ (\w+)/.exec(c||'');const ip=(c||'').split(' ')[4]||'';return m?m[1]+(ip.includes(':')?'6':ip.endsWith('.local')?'-mdns':'4'):'?'};
 const remoteTypes=sdp=>[...new Set((sdp||'').split(/\r?\n/).filter(l=>l.startsWith('a=candidate:')).map(l=>ctype(l.slice(2))))];
 function renderAtt(){
@@ -93,7 +95,7 @@ function renderAtt(){
   R.intro=used.length;R.att=used.slice(-3).map(a=>(a.states[a.states.length-1]||'new')+'['+a.remote.join('+')+']');summary();
 }
 class WatchedPC extends RTCPeerConnection{
-  constructor(cfg){super(cfg);const a={states:['new'],remote:null,local:new Set()};attempts.push(a);
+  constructor(cfg){super(cfg);allPCs.push(this);const a={states:['new'],remote:null,local:new Set()};attempts.push(a);
     this.addEventListener('icecandidate',e=>{if(e.candidate&&e.candidate.candidate){a.local.add(ctype(e.candidate.candidate));if(a.remote)renderAtt()}});
     this.addEventListener('iceconnectionstatechange',()=>{a.states.push(this.iceConnectionState);if(a.remote)renderAtt()});
     this._a=a}
@@ -139,16 +141,16 @@ async function peerCheck(){
     if(!peers.size){const p=document.createElement('p');p.textContent='Looking… keep this page open on the other device too. This can take up to 30 seconds.';el.appendChild(p);return}
     const ul=document.createElement('ul');
     for(const [,v] of peers){const li=document.createElement('li');
-      li.textContent=(v.info?v.info.dev+' · '+v.info.br+' (IPv4 '+v.info.v4+', IPv6 '+v.info.v6+')':'A device')+' · connected directly'+(v.ms!=null?' · '+v.ms+' ms':'');
+      li.textContent=(v.info?v.info.dev+' · '+v.info.br+' (IPv4 '+v.info.v4+', IPv6 '+v.info.v6+')':'A device')+(v.path==='relay'?' · connected through the relay':v.path==='direct'?' · connected directly':' · connected')+(v.ms!=null?' · '+v.ms+' ms':'');
       li.className='ok';ul.appendChild(li)}
     el.appendChild(ul);
-    R.peers=[...peers.values()].map(v=>(v.info?v.info.dev:'device')+(v.ms!=null?'@'+v.ms+'ms':''));summary();
+    R.peers=[...peers.values()].map(v=>(v.info?v.info.dev:'device')+(v.path?'/'+v.path:'')+(v.ms!=null?'@'+v.ms+'ms':''));summary();
   };
   room.onPeerJoin(id=>{peers.set(id,{info:null,ms:null});sendInfo(mine(),id);render()});
   room.onPeerLeave(id=>{peers.delete(id);render()});
   getInfo((d,id)=>{if(!d||typeof d!=='object')return;const v=peers.get(id)||{ms:null};
     v.info={dev:String(d.dev).slice(0,20),br:String(d.br).slice(0,12),v4:String(d.v4).slice(0,10),v6:String(d.v6).slice(0,4)};peers.set(id,v);render()});
-  setInterval(async()=>{for(const id of peers.keys()){try{const ms=Math.round(await room.ping(id));const v=peers.get(id);if(v){v.ms=ms;render()}}catch(e){}}},2000);
+  setInterval(async()=>{for(const id of peers.keys()){try{const ms=Math.round(await room.ping(id));const v=peers.get(id);if(v){v.ms=ms;v.path=await linkPath();render()}}catch(e){}}},2000);
   setInterval(()=>{for(const id of peers.keys())sendInfo(mine(),id)},5000);
   setTimeout(()=>{if(!peers.size){const p=document.createElement('p');p.className='warn';
     p.textContent='No direct connection after 30 seconds. If the other device has this page open too, the two networks are blocking a direct link.';$('peers').appendChild(p)}},30000);

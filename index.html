@@ -1128,25 +1128,36 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
 }
 function drawTouchHint(vx,vy,vw,vh){
   if(!usedTouch||!inGame())return;
-  const t=touchState(),mid=vx+vw/2;
-  if(t.l){ctx.fillStyle='rgba(111,242,224,.07)';ctx.fillRect(vx,vy,vw/2,vh)}
-  if(t.r){ctx.fillStyle='rgba(255,210,122,.07)';ctx.fillRect(mid,vy,vw/2,vh)}
+  const t=touchState(),mid=vx+vw/2,BOOSTCOL=[111,242,224],GRAVCOL=[255,210,122];
+  // while playing: a faint glow on the half being held, and two small reminders at the bottom
+  if(t.l){ctx.fillStyle=css(BOOSTCOL,0.07);ctx.fillRect(vx,vy,vw/2,vh)}
+  if(t.r){ctx.fillStyle=css(GRAVCOL,0.07);ctx.fillRect(mid,vy,vw/2,vh)}
   ctx.textBaseline='alphabetic';ctx.font=FONT(700,13);ctx.fillStyle='rgba(238,242,255,.4)';
-  ctx.textAlign='left';ctx.fillText('◀ HOLD · BOOST / GLIDE',vx+16,vy+vh-18);
-  ctx.textAlign='right';ctx.fillText('GRAVITY · HOLD ▶',vx+vw-16,vy+vh-18);
-  const show=state==='intro'?1:state==='play'?clamp(6-levelT,0,1):0;
+  ctx.textAlign='left';ctx.fillText('◀ BOOST',vx+16,vy+vh-18);
+  ctx.textAlign='right';ctx.fillText('GRAVITY ▶',vx+vw-16,vy+vh-18);
+  // at the start of a level: the screen split in two, left half boost, right half gravity.
+  // stays while the level card is up, then fades out over the first seconds of play
+  const show=state==='intro'?1:state==='play'?clamp(5-levelT,0,1):0;
   if(show<=0)return;
-  ctx.globalAlpha=show;
-  ctx.fillStyle='rgba(111,242,224,.10)';ctx.fillRect(vx,vy,vw/2,vh);
-  ctx.fillStyle='rgba(255,210,122,.10)';ctx.fillRect(mid,vy,vw/2,vh);
-  ctx.strokeStyle='rgba(238,242,255,.35)';ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mid,vy+16);ctx.lineTo(mid,vy+vh-16);ctx.stroke();ctx.setLineDash([]);
-  const y=vy+vh*0.8,fs=clamp(vw/16,22,40);
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle='#6ff2e0';ctx.font=FONT(700,fs);ctx.fillText(vw<520?'BOOST':'BOOST / GLIDE',vx+vw/4,y);
-  ctx.fillStyle='#ffd27a';ctx.fillText('GRAVITY',vx+vw*0.75,y);
-  ctx.fillStyle='rgba(238,242,255,.85)';ctx.font=FONT(500,14);
-  ctx.fillText(vw<520?'ground: boost · air: glide':'Hold the left half',vx+vw/4,y+fs*0.9);ctx.fillText('Hold the right half',vx+vw*0.75,y+fs*0.9);
-  ctx.globalAlpha=1;
+  ctx.save();ctx.globalAlpha=show;
+  let g=ctx.createLinearGradient(vx,0,mid,0);g.addColorStop(0,css(BOOSTCOL,0.22));g.addColorStop(1,css(BOOSTCOL,0.08));
+  ctx.fillStyle=g;ctx.fillRect(vx,vy,vw/2,vh);
+  g=ctx.createLinearGradient(mid,0,vx+vw,0);g.addColorStop(0,css(GRAVCOL,0.08));g.addColorStop(1,css(GRAVCOL,0.22));
+  ctx.fillStyle=g;ctx.fillRect(mid,vy,vw/2,vh);
+  ctx.fillStyle='rgba(238,242,255,.85)';ctx.fillRect(Math.round(mid)-1,vy,2,vh); // the dividing line, top to bottom
+  // labels sit low on the screen (the level card is higher up); in split screen they go to the top of the view
+  const fs=Math.round(clamp(Math.min(vw/16,vh/9),22,40)),bh=fs+42,y0=mode==='local'?vy+16:vy+vh-46-bh;
+  const label=(cx,col,title,sub,icon)=>{
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    const head=icon+'  '+title;ctx.font=FONT(700,fs);const tw=ctx.measureText(head).width;ctx.font=FONT(500,14);const sw=ctx.measureText(sub).width;
+    const w=Math.min(vw/2-24,Math.max(tw,sw)+36);
+    ctx.fillStyle='rgba(6,8,16,.6)';roundRect(cx-w/2,y0,w,bh,12);ctx.fill();
+    ctx.fillStyle=css(col);ctx.font=FONT(700,fs);ctx.fillText(head,cx,y0+12+fs*0.5);
+    ctx.fillStyle='rgba(238,242,255,.9)';ctx.font=FONT(500,14);ctx.fillText(sub,cx,y0+bh-15);
+  };
+  label(vx+vw/4,BOOSTCOL,'BOOST','Hold the left half','»');
+  label(vx+vw*0.75,GRAVCOL,'GRAVITY','Hold the right half','▼');
+  ctx.restore();
 }
 function drawCenter(){ // a small line at the very top: the gate count on gate levels, and the signal online
   if(!inGame())return;
