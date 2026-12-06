@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+# throwaway test pages made by tools/debug-copy.mjs
+_*.html

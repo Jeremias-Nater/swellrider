@@ -26,7 +26,7 @@ Hold gravity going downhill and let go before the climb. The dotted arc shows wh
 
 Online play goes through a small server on Cloudflare ([`hub-worker/`](hub-worker/), a Worker with Durable Objects on the free plan). The Online menu is one room on the server, so the Join list is instant; every game is its own room, started close to its host, and both players' updates go through it to the other player. A dropped connection reconnects by itself.
 
-Deploy or update the server with Node 22 or later: `cd hub-worker`, then `npx wrangler login` once, then `npx wrangler deploy`.
+Deploy or update the server with Node 22 or later: `cd hub-worker`, then `npx wrangler login` once, then `npm run deploy`. Tests and a local stand-in server are in `hub-worker/test/`; [AGENTS.md](AGENTS.md) has the details for working on the code.
 
 The older peer-to-peer setup is kept for reference: [`turn-worker/`](turn-worker/) (TURN relay credentials) and [`check.html`](check.html) (a WebRTC connection check). The game no longer uses them.
 

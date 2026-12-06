@@ -1,0 +1,17 @@
+{
+  "name": "swellrider-hub",
+  "private": true,
+  "type": "module",
+  "description": "The Swellrider online server: a Cloudflare Worker with one Durable Object per room",
+  "scripts": {
+    "test": "node test/unit.mjs",
+    "dev": "node test/dev-server.mjs",
+    "deploy": "npx --yes wrangler@4 deploy"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "ws": "^8.18.0"
+  }
+}

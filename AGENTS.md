@@ -1,0 +1,65 @@
+# Notes for coding agents
+
+Swellrider is a two-player gravity-surfing game: two riders start at opposite ends of a long world and have to find each other. It is an original game. Play it at https://jeremias-nater.github.io/swellrider/ (GitHub Pages, served straight from `main`).
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole game: HTML menus, CSS and one `<script>` block, no build step, no dependencies. |
+| `hub-worker/` | The online server: a Cloudflare Worker with one Durable Object per room. See "Online play" below. |
+| `tools/` | `check-syntax.mjs` (does the game script still parse?) and `debug-copy.mjs` (test pages, see "Testing"). |
+| `turn-worker/`, `check.html` | The old peer-to-peer setup (TURN credentials, WebRTC connection check). Not used by the game any more; kept for reference. |
+
+Inside `index.html` the script is split by `/* ---------- name ---------- */` comments: palettes + levels (`LEVELS`), players + game state, input (keyboard, touch, gamepads), pause / restart, physics (`update`, `simulate`, `postUpdate`), online (rooms, host/join, `netTick`), menus (`SCREENS`, `ACT`), landing preview, render, loop. Physics runs in fixed steps of 1/240 s.
+
+The game code is wrapped in one block `{ … }`, so none of its variables are globals: you can't reach them from the browser console. Use the debug copy (below).
+
+Never write a literal `</script>` (or `<script>`) inside the game's code, not even in a string: the browser would end the script there. Split it, e.g. `'<'+'/script>'`.
+
+## Online play
+
+- `HUB_URL` in `index.html` points at the server, `wss://swellrider-hub.jeremias-nater.workers.dev`. On localhost, `?hub=ws://127.0.0.1:8787` overrides it (only on localhost, so a link can't redirect players).
+- Every online room is a Durable Object found by name: `lobby` is the Online menu (each browser's presence: its nickname, and its game if it hosts one); `sw-<id>[-<password hash>]` is one game. The protocol is described at the top of `hub-worker/worker.js`.
+- The game talks to rooms through a small interface: `presence(patch)`, `emit(topic, data)`, `on(topic, fn)`, `peers()`, `onPeers(fn)`, `leave()` (`hubRoom()` in `index.html`). The claude.ai artifact version of the game offers the same interface from the artifact's live channel, which is why that code path (`netKind==='claude'`) still exists.
+- All game data goes through the server on purpose (the owner chose this over peer-to-peer, which was unreliable). Presence goes out at most 20 times a second to stay inside the free plan's message quota.
+- The host is in charge: it starts levels and its presence carries the shared game state; the guest follows. Each player sends its own rider's position in presence. A dropped connection reconnects with the same peer id; a partner gone for longer gets a 30 s wait screen.
+- Lobby passwords: the password never leaves the browser. It is hashed into the room name, and a short check hash in the lobby listing lets a wrong password be rejected at once.
+
+Server commands (Node 22 or later), in `hub-worker/`:
+
+```
+npm install        # once; only for the tests (ws)
+npm test           # unit tests of worker.js against a mock of the Durable Object API
+npm run dev        # the real worker.js behind real WebSockets on ws://127.0.0.1:8787
+npx wrangler login # once per machine, in the owner's browser
+npm run deploy     # deploys to the owner's Cloudflare account (free plan)
+```
+
+Deploying changes a live service that real players use: only do it when the owner asks.
+
+## Testing
+
+- `node tools/check-syntax.mjs` after every change to `index.html`.
+- Serve the repo root locally, e.g. `python -m http.server 8137 --bind 127.0.0.1`, and open `http://localhost:8137/`.
+- `node tools/debug-copy.mjs [hub]` writes two git-ignored pages:
+  - `_t.html`: the game plus `window.__dbg('code')`, which runs code inside the game's scope (e.g. `__dbg("state")`, `__dbg("players[0].energy=100")`). It also ignores connected controllers, so a real gamepad on the machine can't press buttons during tests.
+  - `_twin.html`: two copies side by side for online tests in ONE visible tab. A game in a background tab or hidden window stops animating, so two tabs don't work. From the outer page, `document.getElementById('a').contentWindow.__dbg(...)` reaches the left game.
+- Simulated key presses can be too short for the game to notice; calling the game's own functions through `__dbg` is more reliable (e.g. `join(players[0])`, `startEdge=true` to start a level).
+- If animation is frozen (`document.hidden` is true), step the game by hand: `__dbg("for(let i=0;i<60;i++){update(1/60);simulate(1/60);postUpdate(1/60)}render()")`.
+
+## Shipping
+
+- Commit to `main` and push: GitHub Pages publishes in about a minute. Open tabs keep running the old code; opening the Online menu offers a reload when the copy on the site differs.
+- `turn-worker/` holds no secret: the TURN key lives only in the Cloudflare Worker's settings. Never ask for it or put it in the repo.
+
+## Design decisions (from the owner; keep them unless asked)
+
+- No time limit. A level ends when the riders meet; the end screen shows the time taken.
+- Each level waits on its intro card until a player presses something (online: both players).
+- Zoom depends only on the screen width: every device sees the same width of the world at the same speed. Height never changes the zoom.
+- Minimal HUD: no level bar (only a small line at the very top for the gate count and the online signal), no distance readout to the partner, no "pull toward partner" animation. The edge arrow to the partner stays.
+- Energy is shown as the glow and ring around the ball, not as a bar. Hard landings throw sparks and shake the view slightly.
+- Touch: left half of the screen boosts/glides, right half is gravity. The split overlay shows at the start of a level and fades out; no glow while holding during play.
+- Online: no join codes. Every open game is listed under the host's nickname; the host can set a password. Typed fields (nickname, password) take the keyboard even when a controller is connected.
+- The claude.ai artifact copy of the game is older and is not kept in sync; work on this repo.

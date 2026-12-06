@@ -1,0 +1,103 @@
+// Unit tests for worker.js with a mock of the Durable Object WebSocket API.  Run: npm test
+import assert from 'node:assert/strict';
+import {loadWorker, withCfResponse} from './load-worker.mjs';
+
+class MockWS {
+  constructor() { this.sent = []; this.att = null; this.closed = false; }
+  send(t) { if (this.closed) throw new Error('send on closed socket'); this.sent.push(t); }
+  serializeAttachment(a) { this.att = JSON.stringify(a); }
+  deserializeAttachment() { return this.att && JSON.parse(this.att); }
+  close() { this.closed = true; }
+  msgs() { return this.sent.filter(x => x !== 'pong').map(x => JSON.parse(x)); }
+  last() { return this.msgs().at(-1); }
+}
+globalThis.WebSocketPair = class { constructor() { this[0] = new MockWS(); this[1] = new MockWS(); } };
+
+const {default: worker, Room} = await loadWorker();
+
+// one mock Durable Object per room name, like Cloudflare's idFromName
+const rooms = new Map();
+function room(name) {
+  if (!rooms.has(name)) {
+    const ctx = {
+      socks: [],
+      setWebSocketAutoResponse() {},
+      acceptWebSocket(ws) { this.socks.push(ws); },
+      getWebSockets() { return this.socks.filter(w => !w.closed); },
+    };
+    rooms.set(name, {ctx, obj: new Room(ctx, {})});
+  }
+  return rooms.get(name);
+}
+const env = {ROOMS: {idFromName: n => n, get: n => room(n).obj}};
+const ORIGIN = 'https://jeremias-nater.github.io';
+const req = (path, origin = ORIGIN, upgrade = true) =>
+  new Request('https://hub.example' + path, {headers: {...(origin ? {Origin: origin} : {}), ...(upgrade ? {Upgrade: 'websocket'} : {})}});
+const call = r => withCfResponse(() => worker.fetch(r, env));
+// connect a peer; returns its server-side socket
+async function conn(name, id) {
+  const res = await call(req(`/ws?room=${name}&id=${id}`));
+  assert.equal(res.status, 101);
+  return room(name).ctx.socks.at(-1);
+}
+const msg = (r, ws, m) => r.obj.webSocketMessage(ws, typeof m === 'string' ? m : JSON.stringify(m));
+const close = async (name, ws) => { ws.closed = true; await room(name).obj.webSocketClose(ws); };
+
+let n = 0; const ok = name => console.log('ok', ++n, name);
+
+// ---- the front door ----
+assert.equal((await call(new Request('https://hub.example/'))).status, 200); ok('plain GET answers');
+assert.equal((await call(req('/ws?room=lobby&id=abcdefgh', ORIGIN, false))).status, 426); ok('needs a websocket');
+assert.equal((await call(req('/ws?room=lobby&id=abcdefgh', 'https://evil.example'))).status, 403); ok('foreign origin refused');
+assert.equal((await call(req('/ws?room=lobby&id=abcdefgh', null))).status, 403); ok('missing origin refused');
+assert.equal((await call(req('/ws?room=lobby&id=abcdefgh', 'http://localhost:8137'))).status, 101); ok('localhost allowed for testing');
+assert.equal((await call(req('/ws?room=../x&id=abcdefgh'))).status, 400); ok('bad room name refused');
+assert.equal((await call(req('/ws?room=lobby&id=x'))).status, 400); ok('bad peer id refused');
+rooms.clear();
+
+// ---- lobby ----
+const L = room('lobby');
+const A = await conn('lobby', 'peerAAAA');
+assert.deepEqual(A.last(), {t: 'hi', id: 'peerAAAA', peers: []}); ok('first in the lobby sees nobody');
+await msg(L, A, {t: 'pr', p: {nm: 'mias', h: {c: 'abcdefghij', s: 'waiting'}}});
+const B = await conn('lobby', 'peerBBBB');
+assert.deepEqual(B.last(), {t: 'hi', id: 'peerBBBB', peers: [{id: 'peerAAAA', p: {nm: 'mias', h: {c: 'abcdefghij', s: 'waiting'}}}]}); ok('newcomer sees the open game at once');
+await msg(L, B, {t: 'pr', p: {nm: 'phone'}});
+assert.deepEqual(A.last(), {t: 'pr', id: 'peerBBBB', p: {nm: 'phone'}}); ok('presence reaches the others');
+assert.equal(B.msgs().filter(m => m.t === 'pr').length, 0); ok('no echo to the sender');
+await msg(L, B, {t: 'pr', p: {big: 'x'.repeat(3000)}});
+assert.deepEqual(A.last(), {t: 'pr', id: 'peerBBBB', p: {nm: 'phone'}}); ok('oversized presence ignored');
+await msg(L, B, 'not json'); await msg(L, B, {t: 'pr', p: [1]}); await msg(L, B, {t: 'ev', d: {t: 'x'}});
+assert.deepEqual(A.last(), {t: 'pr', id: 'peerBBBB', p: {nm: 'phone'}}); ok('junk and lobby events ignored');
+await msg(L, A, 'ping'); assert.equal(A.sent.at(-1), 'pong'); ok('ping answered');
+
+// reconnect with the same id: replaces the old socket, keeps presence, others are not told it left
+const A2 = await conn('lobby', 'peerAAAA');
+assert.equal(A.closed, true); ok('old socket of a reconnecting peer is closed');
+assert.equal(A2.last().t, 'hi'); assert.deepEqual(A2.last().peers.map(p => p.id), ['peerBBBB']); ok('reconnect gets the current list');
+await close('lobby', A);
+assert.equal(B.msgs().filter(m => m.t === 'bye').length, 0); ok('replaced socket closing does not say bye');
+await msg(L, B, {t: 'pr', p: {nm: 'phone2'}});
+assert.deepEqual(A2.last(), {t: 'pr', id: 'peerBBBB', p: {nm: 'phone2'}}); ok('new socket receives updates');
+const C = await conn('lobby', 'peerCCCC');
+assert.deepEqual(C.last().peers.find(p => p.id === 'peerAAAA').p.nm, 'mias'); ok('presence kept across a reconnect');
+await close('lobby', A2);
+assert.deepEqual(B.last(), {t: 'bye', id: 'peerAAAA'}); assert.deepEqual(C.last(), {t: 'bye', id: 'peerAAAA'}); ok('leaving is announced');
+
+// ---- a game room ----
+const name = 'sw-abcdefghij-0123456789abcdef0123';
+const G = room(name);
+const H = await conn(name, 'hostHOST'), J = await conn(name, 'joinJOIN');
+assert.deepEqual(J.last().peers, [{id: 'hostHOST', p: {}}]); ok('guest sees the host');
+await msg(G, H, {t: 'pr', p: {role: 'host', ix: 0}});
+assert.deepEqual(J.last(), {t: 'pr', id: 'hostHOST', p: {role: 'host', ix: 0}}); ok('game presence relayed');
+await msg(G, J, {t: 'ev', d: {t: 'ev', d: {k: 'ping', t: 5}}});
+assert.deepEqual(H.last(), {t: 'ev', id: 'joinJOIN', d: {t: 'ev', d: {k: 'ping', t: 5}}}); ok('game events relayed');
+assert.equal(J.msgs().filter(m => m.t === 'ev').length, 0); ok('events not echoed');
+await conn(name, 'thirdAAA'); await conn(name, 'fourthBB');
+const res = await call(req(`/ws?room=${name}&id=fifthCCC`)); const fifth = G.ctx.socks.at(-1);
+assert.equal(res.status, 101); assert.deepEqual(fifth.last(), {t: 'full'}); assert.equal(fifth.closed, true); ok('a full game turns newcomers away');
+const H2 = await conn(name, 'hostHOST'); assert.equal(H2.last().t, 'hi'); ok('a known peer can still reconnect to a full game');
+assert.equal(B.msgs().filter(m => m.t === 'ev').length, 0); ok('rooms are separate');
+
+console.log('ALL PASSED', n);
