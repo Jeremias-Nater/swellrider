@@ -49,6 +49,14 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:rgba(0,0,0,.22)}
 .seg .btn{min-height:40px;padding:6px 10px;text-align:center;justify-items:center;border-color:transparent;background:transparent;border-radius:12px;font-size:15px}
 .seg .btn.on{background:rgba(111,242,224,.15);border-color:rgba(111,242,224,.38);color:#c4faf1}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.levels .btn{grid-template-columns:34px 1fr;column-gap:12px;row-gap:1px;align-items:center;padding:10px 14px}
+.levels .no{grid-row:1/3;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);font-size:15px}
+.levels .no svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.levels small{grid-column:2}
+.levels .done .no{background:rgba(111,242,224,.16);color:#c4faf1}
+.levels .new .no{background:rgba(255,210,122,.18);color:var(--gold)}
+.levels .new small{color:var(--gold)}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .boardnav{display:grid;grid-template-columns:50px 1fr 50px;gap:10px;align-items:center}
 .boardnav .btn{padding:0;width:50px;height:50px;min-height:0;border-radius:50%;display:grid;place-items:center}
@@ -104,6 +112,12 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
   <p>Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.</p>
+</div></div>
+
+<div id="s-levels" class="screen" hidden><div class="card wide">
+  <h2>Choose a level</h2>
+  <div id="levels" class="levels"></div>
+  <div class="list"><button class="btn" id="levels-back" data-act="back" data-to="s-title" data-back>Back</button></div>
 </div></div>
 
 <div id="s-online" class="screen" hidden><div class="card">
@@ -185,7 +199,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <div class="row">
     <button class="btn primary" data-act="resume" data-back>Resume</button>
     <button class="btn" data-act="restart" data-hostonly>Restart level</button>
-    <button class="btn" data-act="skip" data-hostonly>Skip level</button>
+    <button class="btn" data-act="skip" data-hostonly id="skip-btn">Skip level<small id="skip-note" hidden>Finish this level to unlock the next</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen</button>
     <button class="btn" data-act="quit" id="quit-btn">Back to title</button>
   </div>
@@ -303,7 +317,9 @@ const DE={
   'Ride toward your partner. Green landing marks keep your flow.':'Fahr zu deinem Partner. Grüne Landemarken halten deinen Flow.',
   'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
   'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
-  'Waiting for {0}…':'Warte auf {0}…','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
+  'Waiting for {0}…':'Warte auf {0}…',
+  'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
+  'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
 };
 const t=(en,...a)=>{const v=LANG==='de'&&DE[en]!=null?DE[en]:en;return a.length?v.replace(/\{(\d)\}/g,(_,i)=>a[i]):v};
 const tr=t;
@@ -373,6 +389,10 @@ const LEVELS=[
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
+// levels unlock in order, saved on this device: finishing a level (in any mode) unlocks the next one
+let unlockedN=(()=>{let v=1;try{v=parseInt(localStorage.getItem('sw-unlocked'),10)||1}catch(e){}return clamp(v,1,LEVELS.length)})();
+const isUnlocked=i=>i>=LEVELS.length||i%LEVELS.length<unlockedN;
+function unlockAfter(i){if(i%LEVELS.length===LEVELS.length-1){try{localStorage.setItem('sw-all-done','1')}catch(e){}}const n=Math.min(LEVELS.length,i>=LEVELS.length-1?LEVELS.length:i+2);if(n>unlockedN){unlockedN=n;try{localStorage.setItem('sw-unlocked',String(n))}catch(e){}}}
 function ground(x){return CUR(x)}
 // how much of the ground at x belongs to the level's landmark hills (the "peaks" in LEVELS; they are part of ground already)
 const peakAt=x=>{const p=L().peaks;if(!p)return 0;let v=0;for(const [c,w,h] of p)v+=gauss(x,c,w,h);return v};
@@ -583,7 +603,8 @@ function setPaused(v,by){
   const el=$('pause');
   if(v&&el.hidden){el.hidden=false;
     const hostOnly=online()&&net.role!=='host';
-    el.querySelectorAll('[data-hostonly]').forEach(b=>b.disabled=hostOnly||state==='lobby');$('hostonly-note').hidden=!hostOnly;
+    el.querySelectorAll('[data-hostonly]').forEach(b=>b.disabled=hostOnly||state==='lobby');
+    const lockedNext=!isUnlocked(li+1);$('skip-btn').disabled=$('skip-btn').disabled||lockedNext;$('skip-note').hidden=!lockedNext||hostOnly;$('hostonly-note').hidden=!hostOnly;
     $('quit-btn').textContent=t(online()?'Leave game':'Back to title');
     requestAnimationFrame(()=>setFocus(el,0))}
   if(!v)el.hidden=true;
@@ -596,7 +617,7 @@ function requestPause(){
   setPaused(!paused);
 }
 function requestRestart(){if(!inGame()||!isAuth())return;setPaused(false);nextLevel(li)}
-function requestSkip(){if(!inGame()||!isAuth())return;setPaused(false);nextLevel(li+1)}
+function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaused(false);nextLevel(li+1)}
 
 /* ---------- physics ---------- */
 const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.55,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
@@ -680,6 +701,7 @@ function spray(x,y,n,col,spd,size){for(let i=0;i<n;i++){const a=Math.PI*(0.08+0.
 function burst(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=spd*(0.3+Math.random()*0.7);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6+Math.random()*0.6,max:1.2,col})}if(particles.length>1000)particles.splice(0,particles.length-1000)}
 
 function winBanner(t){
+  unlockAfter(li);
   banner={title:tr('Together.'),lines:[tr('Time')+' '+fmtTime(t),tr('Next:')+' '+tr(LEVELS[(li+1)%LEVELS.length].name)]};
   // the leaderboard: online, the host records the pair's time and passes the result to the guest;
   // in local co-op the screen just shows the level's best online times
@@ -998,7 +1020,7 @@ async function hostGame(){
   $('host-setup').hidden=true;$('host-msg').textContent=t('Opening your game…');showScreen('s-host');
   try{
     const gr=await roomNS.join(await roomFor(id,pw));
-    startNet(gr,id,'host',0);net.pk=pw?await passCheck(id,pw):'';showScreen('s-host');
+    startNet(gr,id,'host',0);li=hostLi;net.pk=pw?await passCheck(id,pw):'';showScreen('s-host');
     advertise('waiting');
     $('host-msg').textContent=t(pw?'Your game is open and locked with your password. Waiting for a partner: they choose Online, then Join a game and type the password.'
       :'Your game is open. Waiting for a partner: they choose Online, then Join a game.');
@@ -1143,7 +1165,7 @@ function netTick(dt){
 }
 
 /* ---------- menus ---------- */
-const SCREENS=['s-name','s-title','s-online','s-host','s-join','s-pass','s-ready','s-board'];
+const SCREENS=['s-name','s-title','s-levels','s-online','s-host','s-join','s-pass','s-ready','s-board'];
 let focusIdx=0;
 function menuOpen(){if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
@@ -1191,6 +1213,23 @@ function renderGames(){
   }
   const m=$('s-join');if(!m.hidden){const f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)))}
 }
+// the level picker, shown before single player, local co-op and hosting a game
+let pickFor='solo',hostLi=0;
+const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function showLevels(forWhat){
+  pickFor=forWhat;$('levels-back').dataset.to=forWhat==='host'?'s-online':'s-title';
+  const box=$('levels');box.textContent='';
+  LEVELS.forEach((lv,i)=>{
+    const open=i<unlockedN,done=i<unlockedN-1||unlockedN===LEVELS.length&&i===LEVELS.length-1&&localStorageDone(),fresh=open&&!done;
+    const b=document.createElement('button');b.className='btn'+(done?' done':fresh?' new on':'');b.dataset.act='pick';b.dataset.li=i;b.disabled=!open;
+    const no=document.createElement('span');no.className='no';if(open)no.textContent=i+1;else no.innerHTML=LOCK_SVG;
+    const nm=document.createElement('span');nm.textContent=t(lv.name);
+    const sm=document.createElement('small');sm.textContent=done?t('Finished'):fresh?t('New'):t('Finish Level {0} first',i);
+    b.append(no,nm,sm);box.append(b);
+  });
+  showScreen('s-levels');
+}
+const localStorageDone=()=>{try{return localStorage.getItem('sw-all-done')==='1'}catch(e){return false}};
 function signalText(){if(!net||net.rtt==null)return t('Signal: measuring…');const r=Math.round(net.rtt);return t('Signal: {0} ({1} ms)',t(r<120?'good':r<250?'fair':'weak'),r)}
 function renderReady(){
   if(!net)return;
@@ -1215,12 +1254,16 @@ document.addEventListener('click',e=>{
 const ACT={
   namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showScreen('s-title')},
   rename(){showNameScreen()},
-  local(){if(!IS_DESKTOP)return;resetAll();mode='local';state='lobby';showScreen(null)},
+  local(){if(IS_DESKTOP)showLevels('local')},
   // single player: the other ball is "broken" and waits at its start, so you ride the whole way alone
-  solo(){resetAll();mode='solo';myIdx=0;showScreen(null);join(players[0]);join(players[1])},
+  solo(){showLevels('solo')},
+  pick(b){const i=+b.dataset.li;if(!isUnlocked(i))return;
+    if(pickFor==='solo'){resetAll();mode='solo';myIdx=0;li=i;showScreen(null);join(players[0]);join(players[1])}
+    else if(pickFor==='local'){if(!IS_DESKTOP)return;resetAll();mode='local';li=i;state='lobby';showScreen(null)}
+    else if(pickFor==='host'){hostLi=i;showHostSetup()}},
   online(){showScreen('s-online');startP2P();checkUpdate()},
   reload(){location.reload()},
-  host(){showHostSetup()},
+  host(){if(roomNS&&!net)showLevels('host')},
   openhost(){hostGame()},
   passjoin(){passJoin()},
   join(){$('games-msg').textContent='';showScreen('s-join');setTimeout(()=>{if(!$('s-join').hidden)renderGames()},8200)},
@@ -1245,7 +1288,8 @@ const ACT={
 /* ---------- landing preview ---------- */
 function predict(p){
   if(p.grounded||p.airT<0.05)return null;
-  const lv=L(),fe=p.feather||0,nat=1-FEATHER_LIGHT*fe,g=G*lv.g*(p.gliding?GLIDE_G*nat:nat+2.4*(1+FEATHER_DIVE*fe)*p.inp.dive);
+  // only the current momentum and natural gravity: holding gravity or boost doesn't move the arc around
+  const lv=L(),fe=p.feather||0,g=G*lv.g*(1-FEATHER_LIGHT*fe);
   let x=p.x,y=p.y,vx=p.vx,vy=p.vy;const pts=[],dt=1/40,push=fe>0?p.face*FEATHER_PUSH*fe:0;
   for(let i=0;i<160;i++){
     vy-=g*dt;vx+=push*clamp(1-Math.abs(vx)/BOOST_CAP,0,1)*dt;x+=vx*dt;y+=vy*dt;if(i%2===1)pts.push(x,y);
