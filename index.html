@@ -57,6 +57,25 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .levels .done .no{background:rgba(111,242,224,.16);color:#c4faf1}
 .levels .new .no{background:rgba(255,210,122,.18);color:var(--gold)}
 .levels .new small{color:var(--gold)}
+#online-count{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:40;display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:999px;background:rgba(12,14,28,.72);border:1px solid var(--line);font:600 13px var(--ui);color:var(--fg);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#online-count i{width:8px;height:8px;border-radius:50%;background:#5be38a;box-shadow:0 0 8px rgba(91,227,138,.8)}
+#online-count.off i{background:#6f7796;box-shadow:none}
+#online-count[hidden]{display:none}
+#online-note:empty{display:none}
+#toasts{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 46px);right:max(14px,env(safe-area-inset-right));z-index:41;display:grid;gap:8px;width:min(300px,calc(100vw - 28px))}
+.toast{background:rgba(12,14,28,.9);border:1px solid rgba(111,242,224,.28);border-radius:16px;padding:12px 14px;display:grid;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:500 14px/1.4 var(--ui);color:var(--fg);animation:toastin .25s ease-out}
+.toast.note{border-color:var(--line);color:var(--muted)}
+.toast b{font-weight:600;color:var(--fg)}
+.toast .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toast .btn{min-height:38px;padding:6px 10px;text-align:center;justify-items:center;font-size:14px;border-radius:11px}
+@keyframes toastin{from{opacity:0;transform:translateY(-6px)}}
+.person{grid-template-columns:1fr auto;column-gap:12px;align-items:center}
+.person small{grid-column:1}
+.person .ask{grid-column:2;grid-row:1/3;font-size:13px;font-weight:600;color:var(--p1);padding:6px 12px;border-radius:999px;background:rgba(111,242,224,.1)}
+.person.me{cursor:default;opacity:.75}
+.person[disabled] .ask{display:none}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .boardnav{display:grid;grid-template-columns:50px 1fr 50px;gap:10px;align-items:center}
 .boardnav .btn{padding:0;width:50px;height:50px;min-height:0;border-radius:50%;display:grid;place-items:center}
@@ -104,9 +123,9 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
   <div class="who">Riding as <b id="me-name"></b><button class="btn chip" data-act="rename">Change</button></div>
   <div class="list">
-    <button class="btn primary" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
+    <button class="btn primary" data-act="online">Online<small>See who's online and ask them to play</small></button>
+    <button class="btn" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
     <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
-    <button class="btn" data-act="online">Online<small>Each player on their own device</small></button>
     <button class="btn" data-act="board">Leaderboard<small>The fastest times on every level</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
   </div>
@@ -122,14 +141,12 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 
 <div id="s-online" class="screen" hidden><div class="card">
   <h2>Online</h2>
-  <p>One player hosts, the other opens this same link and joins.</p>
-  <div class="list">
-    <button class="btn primary" data-act="host" data-net>Host a game<small>Open a game and wait for your partner</small></button>
-    <button class="btn" data-act="join" data-net>Join a game<small>Pick an open game from the list</small></button>
-    <button class="btn" data-act="back" data-to="s-title" data-back>Back</button>
-  </div>
+  <p>Everyone who has the game open right now. Ask someone to play: they can accept or decline.</p>
+  <div id="people" class="list"></div>
+  <p id="people-empty" hidden>Nobody else is online right now. Send a friend the link.</p>
   <p id="online-note" class="msg">Connecting…</p>
-  <button class="btn primary" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same open games as everyone else</small></button>
+  <div class="list"><button class="btn" data-act="back" data-to="s-title" data-back>Back</button></div>
+  <button class="btn primary" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same players as everyone else</small></button>
 </div></div>
 
 <div id="s-board" class="screen" hidden><div class="card">
@@ -145,39 +162,14 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <div class="list"><button class="btn" data-act="back" data-to="s-title" data-back>Back</button></div>
 </div></div>
 
-<div id="s-host" class="screen" hidden><div class="card">
-  <h2>Host a game</h2>
-  <div id="host-setup" class="list">
-    <label class="field">Password (optional)<input id="host-pass" maxlength="32" autocomplete="off" spellcheck="false" enterkeyhint="go" data-enter="openhost" placeholder="Leave empty for an open game"></label>
-    <button class="btn primary" data-act="openhost">Open game<small>It shows up in everyone’s Join list</small></button>
-  </div>
-  <p id="host-msg" class="msg"></p>
-  <button class="btn" data-act="leave" data-back>Cancel</button>
-</div></div>
-
-<div id="s-join" class="screen" hidden><div class="card">
-  <h2>Join a game</h2>
-  <div id="games" class="list"></div>
-  <p id="games-empty">No open games right now. Ask your partner to open this link and choose Online, then Host a game. The list updates by itself.</p>
-  <p id="games-msg" class="msg"></p>
-  <div class="list">
-    <button class="btn" data-act="back" data-to="s-online" data-back>Back</button>
-  </div>
-</div></div>
-
-<div id="s-pass" class="screen" hidden><div class="card">
-  <h2 id="pass-title">Password</h2>
-  <label class="field">This game is locked. Ask the host for the password.<input id="pass-in" maxlength="32" autocomplete="off" spellcheck="false" enterkeyhint="go" data-enter="passjoin"></label>
-  <p id="pass-msg" class="msg"></p>
-  <div class="list">
-    <button class="btn primary" data-act="passjoin">Join</button>
-    <button class="btn" data-act="back" data-to="s-join" data-back>Back</button>
-  </div>
-</div></div>
-
 <div id="s-ready" class="screen" hidden><div class="card">
   <h2>Ready check</h2>
-  <p id="ready-level"></p>
+  <div class="boardnav" id="ready-nav">
+    <button class="btn" data-act="readyprev" data-skip aria-label="Previous level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <b id="ready-level"></b>
+    <button class="btn" data-act="readynext" data-skip aria-label="Next level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <p id="ready-who" style="text-align:center"></p>
   <div id="ready-players" class="players"></div>
   <p>The level starts when both of you are ready.</p>
   <div class="list">
@@ -189,7 +181,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <div id="wait" class="screen" hidden><div class="card">
   <h2>Partner disconnected</h2>
   <p id="wait-msg"></p>
-  <p>They can open this link again, choose Online, then Join a game.</p>
+  <p>If they come back within 30 seconds, you carry on where you were.</p>
   <button class="btn" data-act="leave" data-back>Leave game</button>
 </div></div>
 
@@ -221,6 +213,8 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 </div></div>
 
 <button id="pbtn" data-act="pause" aria-label="Pause" hidden></button>
+<div id="online-count" class="off" hidden><i></i><span></span></div>
+<div id="toasts" aria-live="polite"></div>
 
 <script>
 {
@@ -298,7 +292,7 @@ const DE={
   'Your game is open and locked with your password. Waiting for a partner: they choose Online, then Join a game and type the password.':'Dein Spiel ist offen und mit deinem Passwort gesperrt. Warte auf einen Partner: Er wählt Online, dann Spiel beitreten, und gibt das Passwort ein.',
   'Your game is open. Waiting for a partner: they choose Online, then Join a game.':'Dein Spiel ist offen. Warte auf einen Partner: Er wählt Online, dann Spiel beitreten.',
   'Could not open a game ({0}). Try again.':'Das Spiel liess sich nicht eröffnen ({0}). Versuch es noch einmal.',
-  'Joining {0}…':'Trete bei: {0}…','That game already has two players.':'Dieses Spiel hat schon zwei Spieler.','Could not join ({0}).':'Beitreten fehlgeschlagen ({0}).',
+  'Joining {0}…':'Verbinde mit {0}…','That game already has two players.':'Dieses Spiel hat schon zwei Spieler.','Could not join ({0}).':'Beitreten fehlgeschlagen ({0}).',
   'Could not reach {0}. It may have closed. Try again.':'{0} ist nicht erreichbar. Vielleicht ist es schon zu. Versuch es noch einmal.',
   'Type the password first.':'Gib zuerst das Passwort ein.','Wrong password. Check it with the host.':'Falsches Passwort. Frag beim Gastgeber nach.',
   '{0} lost the connection. Waiting for them to come back: {1} s.':'{0} hat die Verbindung verloren. Warte auf die Rückkehr: {1} s.',
@@ -318,6 +312,21 @@ const DE={
   'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
   'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
   'Waiting for {0}…':'Warte auf {0}…',
+  'See who\'s online and ask them to play':'Sieh, wer online ist, und frag sie zum Spielen an',
+  'Everyone who has the game open right now. Ask someone to play: they can accept or decline.':'Alle, die das Spiel gerade offen haben. Frag jemanden zum Spielen an: Er kann annehmen oder ablehnen.',
+  'Nobody else is online right now. Send a friend the link.':'Gerade ist sonst niemand online. Schick einem Freund den Link.',
+  'Reload to see the same players as everyone else':'Neu laden, um dieselben Spieler wie alle anderen zu sehen',
+  'If they come back within 30 seconds, you carry on where you were.':'Kommt dein Partner innert 30 Sekunden zurück, geht es dort weiter, wo ihr wart.',
+  'Could not reach the game server. Check your internet connection. Trying again…':'Der Spielserver ist nicht erreichbar. Prüf deine Internetverbindung. Neuer Versuch folgt…',
+  '{0} online':'{0} online','Offline':'Offline','Ask to play':'Anfragen','someone':'jemand',
+  'wants to play with you.':'möchte mit dir spielen.','Accept':'Annehmen','Decline':'Ablehnen',
+  '{0} went offline.':'{0} ist offline gegangen.','{0} declined.':'{0} hat abgelehnt.','No answer from {0}.':'Keine Antwort von {0}.',
+  'Using an older version':'Nutzt eine ältere Version','Single player · {0}':'Einzelspieler · {0}','Local co-op · {0}':'Lokal zu zweit · {0}',
+  'Playing with {0} · {1}':'Spielt mit {0} · {1}','In a lobby with {0}':'In einer Lobby mit {0}','In a lobby':'In einer Lobby',
+  'Asking {0} to play':'Fragt {0} an','In the menu':'Im Menü',
+  'You choose the level: use the arrows.':'Du wählst das Level: mit den Pfeilen.','{0} chooses the level.':'{0} wählt das Level.',
+  'Asked to play · waiting for an answer':'Angefragt · wartet auf Antwort','They see your request at the top right of their screen':'Die Anfrage erscheint oben rechts auf dem Bildschirm',
+  'Nobody else is in this game':'Sonst ist niemand in diesem Spiel',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
 };
@@ -370,13 +379,13 @@ const LEVELS=[
  {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
  {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,
-  peaks:[[0,5200,1400]],ground:x=>wave(x,1700,140)+wave(x,8000,180,.5)+gauss(x,0,5200,1400)},
+  peaks:[[0,8320,1400]],ground:x=>wave(x,1700,140)+wave(x,8000,180,.5)+gauss(x,0,8320,1400)},
  {name:'Moonswell',desc:'Half gravity, huge air. Use gravity to come down on the far side of each swell.',dist:420000,time:270,biome:2,g:0.5,
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
  {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,
   wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,
-  peaks:[[-6000,2400,1150],[6000,2400,1150]],ground:x=>wave(x,1900,160)+gauss(x,-6000,2400,1150)+gauss(x,6000,2400,1150)},
+  peaks:[[-9600,3840,1150],[9600,3840,1150]],ground:x=>wave(x,1900,160)+gauss(x,-9600,3840,1150)+gauss(x,9600,3840,1150)},
  {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
  {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,
@@ -385,7 +394,7 @@ const LEVELS=[
  {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,
-  ground:x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+gauss(x,0,6000,1200),peaks:[[0,6000,1200]]},
+  ground:x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+gauss(x,0,9600,1200),peaks:[[0,9600,1200]]},
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
@@ -937,15 +946,16 @@ function hubRoom(name){ // one room on the server; resolves once the server has 
     open();
   });
 }
-function startP2P(){ // connects only when someone opens the Online menu
+let p2pTriedAt=-1e9;
+function startP2P(){ // connects once the player has a name, to show who's online
   if(p2pLoading||netKind!=='p2p-lazy')return p2pLoading;
-  p2pErr=false;updateOnlineAvail();
+  p2pErr=false;p2pTriedAt=performance.now();updateOnlineAvail();
   p2pLoading=(async()=>{
     try{
       const lobby=await hubRoom('lobby');
       roomNS=Object.assign({},lobby,{join:n=>hubRoom(n)});netKind='p2p';lobbyAt=performance.now()-8000;
-      lobby.presence({nm:myName});
-      roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()});
+      lastAct='';lobby.presence({nm:myName,a:activity()});
+      roomNS.onPeers(()=>updateLobbyUI());
     }catch(e){console.error(e);p2pErr=true;p2pLoading=null}
     updateOnlineAvail();
   })();
@@ -956,10 +966,10 @@ function startP2P(){ // connects only when someone opens the Online menu
   if(window.claude&&window.claude.use){
     [roomNS,userNS]=await Promise.all([getCap('room'),getCap('user')]);netKind=roomNS?'claude':'none';
     if(userNS){try{myName=(await userNS.me()).name||'You'}catch(e){}}
-    if(roomNS)roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()},()=>{});
+
   }else{
     netKind='p2p-lazy';
-    if(!$('s-online').hidden)startP2P();
+    if(myName)startP2P();
   }
   roomTried=true;updateOnlineAvail();
 })();
@@ -967,6 +977,7 @@ function setNick(v){
   const n=cleanName(v);if(!n)return;myName=n;$('me-name').textContent=n;
   try{localStorage.setItem('sw-nick',n)}catch(e){}
   if(netKind==='p2p'&&roomNS)roomNS.presence({nm:n}).catch(()=>{});
+  else if(netKind==='p2p-lazy')startP2P();
   if(net)net.room.presence({nm:n}).catch(()=>{});
 }
 function showNameScreen(){$('name-in').value='';$('name-go').disabled=true;$('name-back').hidden=!myName;showScreen('s-name')}
@@ -981,14 +992,10 @@ async function nameOf(by){
   try{const ps=await userNS.profiles([by]);const n=(ps[by]&&ps[by].name)||'Someone';nameCache.set(by,n);return n}catch(e){return 'Someone'}
 }
 function updateOnlineAvail(){
-  const ok=!!roomNS,was=!$('s-online').querySelector('[data-net]').disabled;
-  document.querySelectorAll('[data-net]').forEach(b=>b.disabled=!ok);
-  // once online play is ready, move the menu focus from Back to Host a game
-  if(ok&&!was&&!$('s-online').hidden){const m=$('s-online');setFocus(m,focusables(m).findIndex(x=>x.dataset.act==='host'))}
-  $('online-note').textContent=t(!roomTried?'Connecting…'
-    :ok?(netKind==='p2p'?'Connected to the game server.':'')
-    :netKind==='p2p-lazy'?(p2pErr?'Could not reach the game server. Check your internet connection, then go back and try again.':'Connecting…')
-    :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.'));
+  $('online-note').textContent=t(netKind==='p2p'?(roomNS.connected()?'':'Connecting…')
+    :!roomTried||netKind==='p2p-lazy'&&!p2pErr?'Connecting…'
+    :p2pErr?'Could not reach the game server. Check your internet connection. Trying again…':'Online play is not available here.');
+  updateLobbyUI();
 }
 function send(d){if(net)net.room.emit('ev',d).catch(()=>{})}
 function makeId(){const a=new Uint8Array(10);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')}
@@ -997,9 +1004,7 @@ async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 // the password is part of the room's name, so without it the game can't be reached at all.
 // a short check value in the list lets someone who typed it wrong hear so right away
 const roomFor=async(id,pw)=>'sw-'+id+(pw?'-'+(await sha('room|'+id+'|'+pw)).slice(0,20):'');
-const passCheck=async(id,pw)=>(await sha('check|'+id+'|'+pw)).slice(0,8);
-function advertise(st){if(net&&roomNS)roomNS.presence({h:{c:net.code,s:st,lk:net.pk?1:0,pk:net.pk||''}}).catch(()=>{})}
-let hostBusy=false,joinBusy=false,pickedGame=null;
+let joinBusy=false,askBusy=false;
 const waitFor=(fn,ms)=>new Promise(res=>{const t0=performance.now();const tick=()=>{const v=fn();if(v||performance.now()-t0>ms)res(v||null);else setTimeout(tick,120)};tick()});
 
 function startNet(gr,code,role,ix){
@@ -1009,23 +1014,6 @@ function startNet(gr,code,role,ix){
   gr.presence({role,ix,rd:0,nm:myName}).catch(()=>{});
   gr.on('ev',onEv,()=>{});
   gr.onPeers(onGamePeers,()=>{});
-}
-function showHostSetup(){
-  if(!roomNS||net)return;
-  $('host-pass').value='';$('host-setup').hidden=false;$('host-msg').textContent='';showScreen('s-host');
-}
-async function hostGame(){
-  if(!roomNS||net||hostBusy)return;hostBusy=true;
-  const pw=$('host-pass').value.trim().slice(0,32),id=makeId();
-  $('host-setup').hidden=true;$('host-msg').textContent=t('Opening your game…');showScreen('s-host');
-  try{
-    const gr=await roomNS.join(await roomFor(id,pw));
-    startNet(gr,id,'host',0);li=hostLi;net.pk=pw?await passCheck(id,pw):'';showScreen('s-host');
-    advertise('waiting');
-    $('host-msg').textContent=t(pw?'Your game is open and locked with your password. Waiting for a partner: they choose Online, then Join a game and type the password.'
-      :'Your game is open. Waiting for a partner: they choose Online, then Join a game.');
-  }catch(e){$('host-setup').hidden=false;$('host-msg').textContent=t('Could not open a game ({0}). Try again.',(e&&e.code)||'error')}
-  hostBusy=false;
 }
 async function joinGame(id,pw,msg,label){
   if(!roomNS||net||joinBusy||!isId(id))return;joinBusy=true;
@@ -1041,23 +1029,10 @@ async function joinGame(id,pw,msg,label){
     onGamePeers();
   }finally{joinBusy=false}
 }
-function pickGame(b){
-  const id=b.dataset.gid,pk=b.dataset.pk||'',label=b.querySelector('span').textContent;
-  if(!pk){joinGame(id,'',$('games-msg'),label);return}
-  pickedGame={id,pk,label};
-  $('pass-title').textContent=label;$('pass-in').value='';$('pass-msg').textContent='';showScreen('s-pass');
-  setTimeout(()=>{try{$('pass-in').focus()}catch(e){}},50);
-}
-async function passJoin(){
-  const g=pickedGame;if(!g)return;const pw=$('pass-in').value.trim().slice(0,32);
-  if(!pw){$('pass-msg').textContent=t('Type the password first.');return}
-  if(await passCheck(g.id,pw)!==g.pk){$('pass-msg').textContent=t('Wrong password. Check it with the host.');return}
-  joinGame(g.id,pw,$('pass-msg'),g.label);
-}
 function leaveOnline(){
   if(net){try{net.room.leave().catch(()=>{})}catch(e){}net=null}
-  if(roomNS)roomNS.presence({h:null}).catch(()=>{});
-  resetAll();mode='menu';$('wait').hidden=true;showScreen('s-title');
+  if(roomNS&&netKind==='p2p')roomNS.presence({rq:null}).catch(()=>{});outReq=null;
+  resetAll();mode='menu';$('wait').hidden=true;showScreen('s-online');
 }
 const partnerPeer=()=>net&&net.partner?net.room.peers().find(p=>p.peer===net.partner)||null:null;
 function onGamePeers(){
@@ -1071,7 +1046,7 @@ function onGamePeers(){
 function partnerJoined(p){
   net.partner=p.peer;net.partnerName=t(p.isMe?'You (other device)':'Your partner');
   if(!p.isMe||netKind==='p2p')peerName(p).then(n=>{if(net&&net.partner===p.peer){net.partnerName=n;renderReady()}});
-  if(net.role==='host')advertise('playing');
+  if(outReq){outReq=null;roomNS.presence({rq:null}).catch(()=>{})} // the request was accepted
   if(net.waitT>0&&inGame()){
     if(net.lastPartner)send({k:'resume',to:p.peer,s:net.lastPartner});
     net.waitT=0;$('wait').hidden=true;
@@ -1081,7 +1056,6 @@ function partnerLeft(){
   const hostLeft=net.role==='guest';
   net.partner=null;players[1-myIdx].joined=false;net.rtt=null;
   if(hostLeft){net.role='host';net.ep=net.seenEp??0;net.room.presence({role:'host'}).catch(()=>{})}
-  advertise('waiting');
   if(inGame()){net.waitT=30;$('wait').hidden=false;setPaused(false);requestAnimationFrame(()=>setFocus($('wait'),0))}
   else renderReady();
 }
@@ -1090,7 +1064,6 @@ function toReady(){
   if(net){net.waitT=0;net.rd=false}
   $('wait').hidden=true;players.forEach(p=>{p.joined=false});
   showScreen('s-ready');
-  if(net&&net.role==='host'&&!net.partner)advertise('waiting');
 }
 function hostStart(i){net.ep++;net.rd=false;startLevel(i);showScreen(null)}
 function applyResume(s){
@@ -1165,14 +1138,14 @@ function netTick(dt){
 }
 
 /* ---------- menus ---------- */
-const SCREENS=['s-name','s-title','s-levels','s-online','s-host','s-join','s-pass','s-ready','s-board'];
+const SCREENS=['s-name','s-title','s-levels','s-online','s-ready','s-board'];
 let focusIdx=0;
 function menuOpen(){if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
   for(const s of SCREENS)$(s).hidden=s!==id;
+  updateLobbyUI();
   if(!id&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(!id)return;
-  if(id==='s-join')renderGames();
   if(id==='s-ready')renderReady();
   if(id==='s-online')updateOnlineAvail();
   // menus start on their first button; the password screen starts in its text field
@@ -1183,6 +1156,7 @@ function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,
 function curFocus(m){const f=focusables(m),i=f.indexOf(document.activeElement);return i>=0?i:Math.min(focusIdx,f.length-1)}
 function navMove(m,dir){
   if(m.id==='s-board'&&(dir==='l'||dir==='r')){boardStep(dir==='l'?-1:1);return} // left / right change the level
+  if(m.id==='s-ready'&&(dir==='l'||dir==='r')&&net&&net.role==='host'){readyStep(dir==='l'?-1:1);return}
   const f=focusables(m),i=curFocus(m);
   setFocus(m,i+(dir==='u'||dir==='l'?-1:1));
 }
@@ -1197,27 +1171,11 @@ function handleMenuKey(e,m){
     const inp=[...m.querySelectorAll('input')].find(x=>x.offsetParent);if(inp){setFocus(m,focusables(m).indexOf(inp));return}}
   if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}}
 }
-const GAMES_EMPTY=$('games-empty').textContent;
-function renderGames(){
-  const list=$('games');list.textContent='';
-  const games=(roomNS?roomNS.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.h&&p.presence.h.s==='waiting'&&isId(p.presence.h.c));
-  $('games-empty').hidden=games.length>0;
-  $('games-empty').textContent=netKind==='p2p'&&performance.now()-lobbyAt<8000?t('Looking for open games…'):GAMES_EMPTY;
-  for(const g of games){
-    const h=g.presence.h,pk=h.lk&&typeof h.pk==='string'&&/^[0-9a-f]{8}$/.test(h.pk)?h.pk:'';
-    const b=document.createElement('button');b.className='btn primary';b.dataset.gid=h.c;b.dataset.pk=pk;
-    const nm=document.createElement('span'),sm=document.createElement('small');
-    nm.textContent=g.isMe&&netKind!=='p2p'?t('Your game on another device'):'…';sm.textContent=t(pk?'🔒 Password needed · waiting for a partner':'Waiting for a partner');
-    b.append(nm,sm);list.append(b);
-    if(!g.isMe||netKind==='p2p')peerName(g).then(n=>{nm.textContent=t('{0}’s game',n)});
-  }
-  const m=$('s-join');if(!m.hidden){const f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)))}
-}
 // the level picker, shown before single player, local co-op and hosting a game
-let pickFor='solo',hostLi=0;
+let pickFor='solo';
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function showLevels(forWhat){
-  pickFor=forWhat;$('levels-back').dataset.to=forWhat==='host'?'s-online':'s-title';
+  pickFor=forWhat;
   const box=$('levels');box.textContent='';
   LEVELS.forEach((lv,i)=>{
     const open=i<unlockedN,done=i<unlockedN-1||unlockedN===LEVELS.length&&i===LEVELS.length-1&&localStorageDone(),fresh=open&&!done;
@@ -1230,10 +1188,116 @@ function showLevels(forWhat){
   showScreen('s-levels');
 }
 const localStorageDone=()=>{try{return localStorage.getItem('sw-all-done')==='1'}catch(e){return false}};
+
+/* ---------- who's online: the lobby list, play requests ---------- */
+// Everyone with a name is in the lobby room. Their presence there: nm (name), a (what they are doing),
+// rq {to: peer id, c: game id} while asking someone to play, dec (the game id of the last request they declined).
+// The asker opens the game room at once and waits in its ready screen; the other player gets a small card
+// at the top right (it never interrupts) and joins that room on Accept.
+let lastAct='',outReq=null,peopleSig='';const declined=new Set(),toastEls=new Map();
+function activity(){
+  const l=li%LEVELS.length;
+  if(net){if(net.partner)return inGame()?{k:'online',w:net.partnerName,l}:{k:'lobby',w:net.partnerName};return outReq?{k:'ask',w:outReq.name}:{k:'lobby'}}
+  if(mode==='solo'&&inGame())return{k:'solo',l};
+  if(mode==='local'&&(inGame()||state==='lobby'))return{k:'local',l};
+  return{k:'menu'};
+}
+function actText(a){
+  if(!a||typeof a!=='object')return t('Using an older version');
+  const lv=Number.isInteger(a.l)&&LEVELS[a.l]?t(LEVELS[a.l].name):'',w=cleanName(a.w);
+  if(a.k==='solo')return t('Single player · {0}',lv);
+  if(a.k==='local')return t('Local co-op · {0}',lv);
+  if(a.k==='online')return t('Playing with {0} · {1}',w||t('someone'),lv);
+  if(a.k==='lobby')return w?t('In a lobby with {0}',w):t('In a lobby');
+  if(a.k==='ask')return t('Asking {0} to play',w||t('someone'));
+  return t('In the menu');
+}
+const lobbyOn=()=>netKind==='p2p'&&!!roomNS;
+const lobbyPeers=()=>lobbyOn()?roomNS.peers().filter(p=>p.presence&&cleanName(p.presence.nm)):[];
+function notify(text){ // a short note at the top right that fades by itself
+  const d=document.createElement('div');d.className='toast note';d.textContent=text;$('toasts').append(d);
+  setTimeout(()=>d.remove(),5000);
+}
+function updateLobbyUI(){
+  const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers();
+  // the green dot and the count: on the menus only (in a level the pause button sits there)
+  const cnt=$('online-count');cnt.hidden=!SCREENS.some(id=>!$(id).hidden)||netKind==='none'||netKind==='claude';
+  cnt.classList.toggle('off',!on);cnt.querySelector('span').textContent=on?t('{0} online',ps.length):t('Offline');
+  // the Online screen's list
+  if(!$('s-online').hidden)renderPeople(ps,on);
+  // requests to me: one card each, until the asker takes it back or I answer
+  const inc=new Map();
+  for(const p of ps){const r=p.presence.rq;if(!p.sameTab&&r&&r.to===selfId&&isId(r.c)&&!declined.has(r.c)&&!(net&&net.code===r.c))inc.set(r.c,cleanName(p.presence.nm))}
+  for(const [c,el] of toastEls)if(!inc.has(c)){el.remove();toastEls.delete(c)}
+  for(const [c,name] of inc)if(!toastEls.has(c)){
+    const d=document.createElement('div');d.className='toast';
+    const tx=document.createElement('div'),b=document.createElement('b');b.textContent=name;tx.append(b,' '+t('wants to play with you.'));
+    const two=document.createElement('div');two.className='two';
+    for(const [act,label,cls] of [['accept',t('Accept'),'btn primary'],['decline',t('Decline'),'btn']]){
+      const bt=document.createElement('button');bt.className=cls;bt.dataset.act=act;bt.dataset.c=c;bt.dataset.name=name;bt.textContent=label;two.append(bt)}
+    d.append(tx,two);$('toasts').prepend(d);toastEls.set(c,d);
+  }
+  // my own request: give up when they decline, go offline or don't answer within a minute
+  if(outReq&&net&&!net.partner){
+    const tp=ps.find(p=>p.peer===outReq.peer);let why='';
+    if(!tp)why=t('{0} went offline.',outReq.name);
+    else if(tp.presence.dec===outReq.c)why=t('{0} declined.',outReq.name);
+    else if(performance.now()-outReq.t0>60000)why=t('No answer from {0}.',outReq.name);
+    if(why){notify(why);leaveOnline()}
+  }
+}
+function renderPeople(ps,on){
+  const others=ps.filter(p=>!p.sameTab).sort((a,b)=>cleanName(a.presence.nm).localeCompare(cleanName(b.presence.nm)));
+  const sig=on+'|'+myName+'|'+others.map(p=>p.peer+':'+p.presence.nm+':'+JSON.stringify(p.presence.a||null)).join('|');
+  if(sig===peopleSig)return;peopleSig=sig;
+  const box=$('people');box.textContent='';
+  const row=(tag,name,act,peer,old)=>{const b=document.createElement(tag);b.className='btn person'+(tag==='div'?' me':'');
+    const n=document.createElement('span'),sm=document.createElement('small');n.textContent=name;sm.textContent=act;b.append(n,sm);
+    if(tag==='button'){b.dataset.act='ask';b.dataset.peer=peer;b.dataset.name=name;b.disabled=!!old;const a=document.createElement('span');a.className='ask';a.textContent=t('Ask to play');b.append(a)}
+    box.append(b)};
+  if(on)row('div',t('{0} (you)',myName),actText(activity()));
+  for(const p of others)row('button',cleanName(p.presence.nm),actText(p.presence.a),p.peer,!p.presence.a);
+  $('people-empty').hidden=!on||others.length>0;
+  const m=$('s-online'),f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)));
+}
+async function askToPlay(peer,name){
+  if(!lobbyOn()||askBusy||net||!peer)return;askBusy=true;
+  const id=makeId();
+  try{
+    const gr=await roomNS.join(await roomFor(id,''));
+    startNet(gr,id,'host',0);li=Math.max(0,unlockedN-1); // the newest unlocked level; the host can change it in the ready screen
+    outReq={peer,name,c:id,t0:performance.now()};
+    roomNS.presence({rq:{to:peer,c:id}}).catch(()=>{});
+    toReady();
+  }catch(e){notify(t('Could not open a game ({0}). Try again.',(e&&e.code)||'error'))}
+  askBusy=false;
+}
+async function acceptRequest(c,name){
+  if(!isId(c))return;declined.add(c);const el=toastEls.get(c);if(el){el.remove();toastEls.delete(c)}
+  if(net)leaveOnline();else if(mode!=='menu'){resetAll();mode='menu'}
+  showScreen('s-online');
+  await joinGame(c,'',{set textContent(v){if(v)notify(v)}},name);
+}
+function declineRequest(c){
+  if(!isId(c))return;declined.add(c);const el=toastEls.get(c);if(el){el.remove();toastEls.delete(c)}
+  if(lobbyOn())roomNS.presence({dec:c}).catch(()=>{});
+}
+function readyStep(d){
+  if(!net||net.role!=='host'||state!=='ready')return;
+  li=mod(li%LEVELS.length+d,Math.max(1,unlockedN));renderReady(); // the guest follows through the host's presence
+}
+setInterval(()=>{ // what I'm doing, for the list; and reconnecting the lobby after a failed start
+  if(lobbyOn()){const a=JSON.stringify(activity());if(a!==lastAct){lastAct=a;roomNS.presence({a:JSON.parse(a)}).catch(()=>{})}}
+  else if(netKind==='p2p-lazy'&&p2pErr&&myName&&performance.now()-p2pTriedAt>15000)startP2P();
+  updateOnlineAvail();
+},1000);
 function signalText(){if(!net||net.rtt==null)return t('Signal: measuring…');const r=Math.round(net.rtt);return t('Signal: {0} ({1} ms)',t(r<120?'good':r<250?'fair':'weak'),r)}
 function renderReady(){
   if(!net)return;
-  $('ready-level').textContent=t('Level')+' '+(li+1)+' · '+t(L().name);
+  $('ready-level').textContent=t('Level')+' '+(li%LEVELS.length+1)+' · '+t(L().name);
+  const host=net.role==='host',canPick=host&&unlockedN>1;
+  for(const b of $('ready-nav').querySelectorAll('.btn'))b.style.visibility=canPick?'visible':'hidden';
+  $('ready-who').textContent=host?(canPick?t('You choose the level: use the arrows.'):''):t('{0} chooses the level.',net.partnerName);
   const box=$('ready-players');box.textContent='';
   const card=(name,col,status,ok,sub)=>{const d=document.createElement('div');d.className='pc';d.style.borderColor=col;
     const n=document.createElement('div');n.className='nm';n.style.color=col;n.textContent=name;
@@ -1242,13 +1306,13 @@ function renderReady(){
   const pr=partnerPeer();
   box.append(card(t('{0} (you)',myName),COLHEX[myIdx],t(net.rd?'Ready':'Not ready yet'),net.rd,net.role==='host'?t('Host'):''));
   box.append(pr?card(net.partnerName,COLHEX[1-myIdx],t(pr.presence&&pr.presence.rd?'Ready':'Not ready yet'),!!(pr.presence&&pr.presence.rd),signalText())
-              :card(t('Waiting for a partner…'),COLHEX[1-myIdx],t('They pick your game from the Join list'),false,''));
+              :outReq?card(outReq.name,COLHEX[1-myIdx],t('Asked to play · waiting for an answer'),false,t('They see your request at the top right of their screen'))
+              :card(t('Waiting for a partner…'),COLHEX[1-myIdx],t('Nobody else is in this game'),false,''));
   $('ready-btn').firstChild.textContent=t(net.rd?'Not ready after all':'I’m ready');
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.id==='pbtn')b.blur();
-  if(b.dataset.gid&&b.closest('#games')){pickGame(b);return}
   const a=b.dataset.act;if(a&&ACT[a])ACT[a](b);
 });
 const ACT={
@@ -1260,13 +1324,14 @@ const ACT={
   pick(b){const i=+b.dataset.li;if(!isUnlocked(i))return;
     if(pickFor==='solo'){resetAll();mode='solo';myIdx=0;li=i;showScreen(null);join(players[0]);join(players[1])}
     else if(pickFor==='local'){if(!IS_DESKTOP)return;resetAll();mode='local';li=i;state='lobby';showScreen(null)}
-    else if(pickFor==='host'){hostLi=i;showHostSetup()}},
-  online(){showScreen('s-online');startP2P();checkUpdate()},
+  },
+  online(){showScreen('s-online');if(netKind==='p2p-lazy')startP2P();checkUpdate()},
   reload(){location.reload()},
-  host(){if(roomNS&&!net)showLevels('host')},
-  openhost(){hostGame()},
-  passjoin(){passJoin()},
-  join(){$('games-msg').textContent='';showScreen('s-join');setTimeout(()=>{if(!$('s-join').hidden)renderGames()},8200)},
+  ask(b){askToPlay(b.dataset.peer,b.dataset.name||t('someone'))},
+  accept(b){acceptRequest(b.dataset.c,b.dataset.name||t('someone'))},
+  decline(b){declineRequest(b.dataset.c)},
+  readyprev(){readyStep(-1)},
+  readynext(){readyStep(1)},
   back(b){showScreen(b.dataset.to||'s-title')},
   board(){boardLevel=0;showScreen('s-board');showBoard()},
   boardprev(){boardStep(-1)},
@@ -1274,7 +1339,7 @@ const ACT={
   boardsolo(){boardSolo=true;showBoard()},
   boardnext(){boardStep(1)},
   ready(){if(!net)return;net.rd=!net.rd;renderReady()},
-  leave(){if(!net&&!$('s-host').hidden){showScreen('s-online');return}leaveOnline()},
+  leave(){leaveOnline()},
   resume(){requestPause()},
   restart(){requestRestart()},
   skip(){requestSkip()},
@@ -1338,9 +1403,9 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   };
   layer(0.2,farFn,700,mix(pal.far,top,0.3+altK*0.5));
   if(lv.peaks){ // the landmark hills in the distance, in front of the far hills, so you see them coming
-    const F=0.18,B=250,sil=wx=>{let v=0;for(const [c,w,h] of lv.peaks)v+=gauss(wx,c*F,w*0.25,h*0.42);return v};
+    const F=0.18,B=250,sil=wx=>{let v=0;for(const [c,w,h] of lv.peaks)v+=gauss(wx,c*F,w*0.25,h*0.6);return v}; // taller than to scale, so they loom on the horizon
     // fades out on the way in: up close the real hill is on screen
-    const near=Math.min(...lv.peaks.map(p=>Math.abs(cam.x-p[0]))),fade=clamp((near-2500)/6000,0,1);
+    const near=Math.min(...lv.peaks.map(p=>Math.abs(cam.x-p[0]))),fade=clamp((near-4000)/7000,0,1);
     const ys=[],y0=vy+vh/2-((gC-cam.y)*F+B*0.6)*z;let topY=y0;
     for(let sx=0;sx<=vw+8;sx+=8){const y=vy+vh/2-((gC-cam.y)*F+(B+sil(cam.x*F+(sx-vw/2)/z))*0.6)*z;ys.push(y);if(y<topY)topY=y}
     if(topY<y0-4&&fade>0){
