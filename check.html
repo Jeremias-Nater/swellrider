@@ -32,6 +32,7 @@
     <div class="row"><span>Direct connections (IPv4)</span><b id="v4">checking…</b></div>
     <div class="row"><span>IPv6</span><b id="v6">checking…</b></div>
     <div class="row"><span>Matchmaking relays</span><b id="sig">connecting…</b></div>
+    <div class="row"><span>Backup relay (TURN)</span><b id="turn">checking…</b></div>
   </section>
 
   <section>
@@ -58,9 +59,20 @@ const ua=navigator.userAgent;
 const dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':'Other';
 const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser';
 $('dev').textContent=dev+' · '+br;
-const R={dev,br,v4:'?',v6:'?',sig:'?',peers:[],intro:0,att:[]};
+const R={dev,br,v4:'?',v6:'?',sig:'?',turn:'?',peers:[],intro:0,att:[]};
+// keep in step with TURN_URL in index.html
+const TURN_URL='';
+async function getIce(){
+  if(!TURN_URL){set('turn','not set up yet');R.turn='none';return []}
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
+    const r=await fetch(TURN_URL,{signal:c.signal,cache:'no-store'});clearTimeout(t);
+    const j=await r.json(),v=(Array.isArray(j.iceServers)?j.iceServers:[]).filter(x=>x&&x.urls&&x.username&&x.credential);
+    if(v.length){set('turn','available','ok');R.turn='ok'}else{set('turn','no credentials','bad');R.turn='nocreds'}
+    return v}
+  catch(e){set('turn','unreachable','bad');R.turn='down';return []}
+}
 const set=(id,txt,cls)=>{const e=$(id);e.textContent=txt;e.className=cls||''};
-const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v6,'relays:'+R.sig,'intro:'+R.intro,'att:'+(R.att.length?R.att.join(','):'-'),'peers:'+(R.peers.length?R.peers.join(','):'none')].join(' · ')};
+const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v6,'relays:'+R.sig,'turn:'+R.turn,'intro:'+R.intro,'att:'+(R.att.length?R.att.join(','):'-'),'peers:'+(R.peers.length?R.peers.join(','):'none')].join(' · ')};
 
 // every connection Trystero makes goes through this class, so the page can tell
 // "never introduced" (relays) apart from "introduced, but the direct link failed" (networks)
@@ -112,7 +124,8 @@ async function natCheck(){
 async function peerCheck(){
   let T;
   try{T=await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm')}catch(e){set('sig','could not load','bad');R.sig='load-failed';summary();return}
-  const room=T.joinRoom({appId:'swellrider-jn-check-1',rtcPolyfill:WatchedPC},'check');
+  const ice=await getIce();summary();
+  const room=T.joinRoom({appId:'swellrider-jn-check-1',rtcPolyfill:WatchedPC,...(ice.length?{turnConfig:ice}:{})},'check');
   set('sig','connecting…');
   const relays=()=>{const m=T.getRelaySockets?T.getRelaySockets():{};const ws=Object.values(m);const open=ws.filter(w=>w&&w.readyState===1).length;
     set('sig',open+' of '+ws.length+' reachable',open?'ok':'bad');R.sig=open+'/'+ws.length;summary()};

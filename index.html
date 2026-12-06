@@ -35,12 +35,6 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .btn.focus,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn[disabled]{opacity:.4;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1 1 140px}
-.code{font:700 52px/1 var(--ui);letter-spacing:.18em;text-align:center;color:var(--gold);padding:6px 0}
-.slots{display:flex;gap:10px;justify-content:center}
-.slot{display:grid;gap:6px;justify-items:center}
-.slot .btn{width:58px;text-align:center;justify-items:center;padding:0}
-.slot .ch{font-size:34px;height:66px}
-.slot .ar{min-height:38px;font-size:14px}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .field{display:grid;gap:6px;font-size:14px;color:var(--muted)}
 .field input{font:600 17px var(--ui);color:var(--fg);background:#0e1120;border:1px solid #333a5a;border-radius:10px;min-height:48px;padding:10px 14px;width:100%;-webkit-user-select:text;user-select:text}
@@ -76,7 +70,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
   <p>One player hosts, the other opens this same link and joins.</p>
   <label class="field" id="nick-wrap" hidden>Your name, as your partner sees it<input id="nick" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
   <div class="list">
-    <button class="btn primary" data-act="host" data-net>Host a game<small>Get a code and wait for your partner</small></button>
+    <button class="btn primary" data-act="host" data-net>Host a game<small>Open a game and wait for your partner</small></button>
     <button class="btn" data-act="join" data-net>Join a game<small>Pick an open game from the list</small></button>
     <button class="btn" data-act="back" data-to="s-title" data-back>Back</button>
   </div>
@@ -84,9 +78,12 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
 </div></div>
 
 <div id="s-host" class="screen" hidden><div class="card">
-  <h2>Your game</h2>
-  <div id="host-code" class="code">····</div>
-  <p id="host-msg">Opening your game…</p>
+  <h2>Host a game</h2>
+  <div id="host-setup" class="list">
+    <label class="field">Password (optional)<input id="host-pass" maxlength="32" autocomplete="off" spellcheck="false" enterkeyhint="go" data-enter="openhost" placeholder="Leave empty for an open game"></label>
+    <button class="btn primary" data-act="openhost">Open game<small>It shows up in everyone’s Join list</small></button>
+  </div>
+  <p id="host-msg" class="msg"></p>
   <button class="btn" data-act="leave" data-back>Cancel</button>
 </div></div>
 
@@ -96,18 +93,16 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
   <p id="games-empty">No open games right now. Ask your partner to open this link and choose Online, then Host a game. The list updates by itself.</p>
   <p id="games-msg" class="msg"></p>
   <div class="list">
-    <button class="btn" data-act="code">Enter a code instead</button>
     <button class="btn" data-act="back" data-to="s-online" data-back>Back</button>
   </div>
 </div></div>
 
-<div id="s-code" class="screen" hidden><div class="card">
-  <h2>Enter code</h2>
-  <p>Use ▲ ▼ or the stick to change a letter, ◀ ▶ to move. You can also type it.</p>
-  <div id="slots" class="slots"></div>
-  <p id="code-msg" class="msg"></p>
+<div id="s-pass" class="screen" hidden><div class="card">
+  <h2 id="pass-title">Password</h2>
+  <label class="field">This game is locked. Ask the host for the password.<input id="pass-in" maxlength="32" autocomplete="off" spellcheck="false" enterkeyhint="go" data-enter="passjoin"></label>
+  <p id="pass-msg" class="msg"></p>
   <div class="list">
-    <button class="btn primary" id="code-join" data-act="joincode">Join</button>
+    <button class="btn primary" data-act="passjoin">Join</button>
     <button class="btn" data-act="back" data-to="s-join" data-back>Back</button>
   </div>
 </div></div>
@@ -278,7 +273,8 @@ const KEYMAP=[
 ];
 const hasKey=a=>a.some(k=>keys[k]);
 addEventListener('keydown',e=>{
-  if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'||e.code==='Escape'){e.preventDefault();e.target.blur()}return}
+  if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'||e.code==='Escape'){e.preventDefault();const t=e.target;t.blur();
+      if(e.code==='Enter'&&t.dataset.enter&&ACT[t.dataset.enter])ACT[t.dataset.enter]()}return}
   const m=menuOpen();
   if(m){handleMenuKey(e,m);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Period'].includes(e.code))e.preventDefault();
@@ -552,12 +548,25 @@ function postUpdate(dt){
 let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=0,p2pLoading=null,p2pErr=false;
 const nameCache=new Map();
 const APP_ID='swellrider-jn-p2p-1',TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm';
+// where to ask for TURN relay details (see turn-worker/). Empty: direct connections only.
+const TURN_URL='';
+let iceCache=null;
+async function getIce(){ // when two networks block a direct link, a TURN relay carries the game data instead
+  if(!TURN_URL)return [];
+  if(iceCache&&Date.now()-iceCache.at<6*3600e3)return iceCache.v;
+  try{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
+    const r=await fetch(TURN_URL,{signal:c.signal,cache:'no-store'});clearTimeout(t);
+    const j=await r.json(),v=(Array.isArray(j.iceServers)?j.iceServers:[]).filter(x=>x&&x.urls&&x.username&&x.credential);
+    iceCache={at:Date.now(),v};return v;
+  }catch(e){console.warn('TURN relay unavailable, trying direct connections only',e);return []}
+}
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,16):'';
 async function getCap(n){
   try{return (window.claude&&window.claude.use)?(await window.claude.use(n))??null:null}catch(e){return null}
 }
-function p2pRoom(T,id){
-  const room=T.joinRoom({appId:APP_ID},id),others=new Map(),pl=new Set(),evl=new Map();
+function p2pRoom(T,id,ice){
+  const room=T.joinRoom(ice&&ice.length?{appId:APP_ID,turnConfig:ice}:{appId:APP_ID},id),others=new Map(),pl=new Set(),evl=new Map();
   let mine={},snap=null,pend=false,last=0;
   const base=(pid,me)=>({peer:pid,by:null,isMe:me,sameTab:me,kind:'viewer',guest:false});
   const build=()=>{const a=[{...base(T.selfId,true),presence:mine,updatedAt:Date.now()}];
@@ -587,9 +596,9 @@ function startP2P(){ // loaded only when someone opens the Online menu
   p2pErr=false;updateOnlineAvail();
   p2pLoading=(async()=>{
     try{
-      const T=await import(TRYSTERO);
-      const lobby=p2pRoom(T,'lobby');
-      roomNS=Object.assign({},lobby,{join:async n=>p2pRoom(T,n)});netKind='p2p';lobbyAt=performance.now();
+      const [T,ice]=await Promise.all([import(TRYSTERO),getIce()]);
+      const lobby=p2pRoom(T,'lobby',ice);
+      roomNS=Object.assign({},lobby,{join:async n=>p2pRoom(T,n,await getIce())});netKind='p2p';lobbyAt=performance.now();
       lobby.presence({nm:myName});
       roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()});
     }catch(e){console.error(e);p2pErr=true;p2pLoading=null}
@@ -638,8 +647,15 @@ function updateOnlineAvail(){
     :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.');
 }
 function send(d){if(net)net.room.emit('ev',d).catch(()=>{})}
-const LETTERS='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-function makeCode(){const C='BCDFGHJKLMNPRSTVZ',V='AEIOU',r=s=>s[Math.floor(Math.random()*s.length)];return r(C)+r(V)+r(C)+r(V)}
+function makeId(){const a=new Uint8Array(10);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')}
+const isId=v=>typeof v==='string'&&/^[a-z0-9]{10}$/.test(v);
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+// the password is part of the room's name, so without it the game can't be reached at all.
+// a short check value in the list lets someone who typed it wrong hear so right away
+const roomFor=async(id,pw)=>'sw-'+id+(pw?'-'+(await sha('room|'+id+'|'+pw)).slice(0,20):'');
+const passCheck=async(id,pw)=>(await sha('check|'+id+'|'+pw)).slice(0,8);
+function advertise(st){if(net&&roomNS)roomNS.presence({h:{c:net.code,s:st,lk:net.pk?1:0,pk:net.pk||''}}).catch(()=>{})}
+let hostBusy=false,joinBusy=false,pickedGame=null;
 const waitFor=(fn,ms)=>new Promise(res=>{const t0=performance.now();const tick=()=>{const v=fn();if(v||performance.now()-t0>ms)res(v||null);else setTimeout(tick,120)};tick()});
 
 function startNet(gr,code,role,ix){
@@ -650,28 +666,49 @@ function startNet(gr,code,role,ix){
   gr.on('ev',onEv,()=>{});
   gr.onPeers(onGamePeers,()=>{});
 }
-async function hostGame(){
+function showHostSetup(){
   if(!roomNS||net)return;
-  const code=makeCode();
-  showScreen('s-host');$('host-code').textContent=code;$('host-msg').textContent='Opening your game…';
-  try{
-    const gr=await roomNS.join('sw-'+code.toLowerCase());
-    startNet(gr,code,'host',0);showScreen('s-host');
-    roomNS.presence({h:{c:code,s:'waiting'}}).catch(()=>{});
-    $('host-msg').textContent='Waiting for a partner. Ask them to open this same link, choose Online, then Join a game. Your game shows up in their list.';
-  }catch(e){$('host-msg').textContent='Could not open a game ('+((e&&e.code)||'error')+'). Go back and try again.'}
+  $('host-pass').value='';$('host-setup').hidden=false;$('host-msg').textContent='';showScreen('s-host');
 }
-async function joinGame(code){
-  if(!roomNS||net||!/^[A-Z]{4}$/.test(code))return;
-  const msg=!$('s-code').hidden?$('code-msg'):$('games-msg');msg.textContent=netKind==='p2p'?'Connecting to '+code+'… this can take a few seconds.':'Joining '+code+'…';
-  let gr;try{gr=await roomNS.join('sw-'+code.toLowerCase())}catch(e){msg.textContent='Could not join ('+((e&&e.code)||'error')+').';return}
-  const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),netKind==='p2p'?20000:4000);
-  if(!host){gr.leave().catch(()=>{});msg.textContent='No open game with the code '+code+'.';return}
-  const others=gr.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest'));
-  if(others.length>1){gr.leave().catch(()=>{});msg.textContent='That game already has two players.';return}
-  msg.textContent='';
-  startNet(gr,code,'guest',host.presence.ix===1?0:1);
-  onGamePeers();
+async function hostGame(){
+  if(!roomNS||net||hostBusy)return;hostBusy=true;
+  const pw=$('host-pass').value.trim().slice(0,32),id=makeId();
+  $('host-setup').hidden=true;$('host-msg').textContent='Opening your game…';showScreen('s-host');
+  try{
+    const gr=await roomNS.join(await roomFor(id,pw));
+    startNet(gr,id,'host',0);net.pk=pw?await passCheck(id,pw):'';showScreen('s-host');
+    advertise('waiting');
+    $('host-msg').textContent=(pw?'Your game is open and locked with your password. ':'Your game is open. ')
+      +'Waiting for a partner: they choose Online, then Join a game'+(pw?' and type the password.':'.');
+  }catch(e){$('host-setup').hidden=false;$('host-msg').textContent='Could not open a game ('+((e&&e.code)||'error')+'). Try again.'}
+  hostBusy=false;
+}
+async function joinGame(id,pw,msg,label){
+  if(!roomNS||net||joinBusy||!isId(id))return;joinBusy=true;
+  msg.textContent=netKind==='p2p'?'Connecting to '+label+'… this can take a few seconds.':'Joining '+label+'…';
+  try{
+    let gr;try{gr=await roomNS.join(await roomFor(id,pw))}catch(e){msg.textContent='Could not join ('+((e&&e.code)||'error')+').';return}
+    const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),netKind==='p2p'?20000:4000);
+    if(!host){gr.leave().catch(()=>{});msg.textContent='Could not reach '+label+'. It may have closed. Try again.';return}
+    const others=gr.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest'));
+    if(others.length>1){gr.leave().catch(()=>{});msg.textContent='That game already has two players.';return}
+    msg.textContent='';
+    startNet(gr,id,'guest',host.presence.ix===1?0:1);
+    onGamePeers();
+  }finally{joinBusy=false}
+}
+function pickGame(b){
+  const id=b.dataset.gid,pk=b.dataset.pk||'',label=b.querySelector('span').textContent;
+  if(!pk){joinGame(id,'',$('games-msg'),label);return}
+  pickedGame={id,pk,label};
+  $('pass-title').textContent=label;$('pass-in').value='';$('pass-msg').textContent='';showScreen('s-pass');
+  setTimeout(()=>{try{$('pass-in').focus()}catch(e){}},50);
+}
+async function passJoin(){
+  const g=pickedGame;if(!g)return;const pw=$('pass-in').value.trim().slice(0,32);
+  if(!pw){$('pass-msg').textContent='Type the password first.';return}
+  if(await passCheck(g.id,pw)!==g.pk){$('pass-msg').textContent='Wrong password. Check it with the host.';return}
+  joinGame(g.id,pw,$('pass-msg'),g.label);
 }
 function leaveOnline(){
   if(net){try{net.room.leave().catch(()=>{})}catch(e){}net=null}
@@ -690,7 +727,7 @@ function onGamePeers(){
 function partnerJoined(p){
   net.partner=p.peer;net.partnerName=p.isMe?'You (other device)':'Your partner';
   if(!p.isMe||netKind==='p2p')peerName(p).then(n=>{if(net&&net.partner===p.peer){net.partnerName=n;renderReady()}});
-  if(net.role==='host'&&roomNS)roomNS.presence({h:{c:net.code,s:'playing'}}).catch(()=>{});
+  if(net.role==='host')advertise('playing');
   if(net.waitT>0&&inGame()){
     if(net.lastPartner)send({k:'resume',to:p.peer,s:net.lastPartner});
     net.waitT=0;$('wait').hidden=true;
@@ -700,7 +737,7 @@ function partnerLeft(){
   const hostLeft=net.role==='guest';
   net.partner=null;players[1-myIdx].joined=false;net.rtt=null;
   if(hostLeft){net.role='host';net.ep=net.seenEp??0;net.room.presence({role:'host'}).catch(()=>{})}
-  if(roomNS)roomNS.presence({h:{c:net.code,s:'waiting'}}).catch(()=>{});
+  advertise('waiting');
   if(inGame()){net.waitT=30;$('wait').hidden=false;setPaused(false);requestAnimationFrame(()=>setFocus($('wait'),0))}
   else renderReady();
 }
@@ -709,7 +746,7 @@ function toReady(){
   if(net){net.waitT=0;net.rd=false}
   $('wait').hidden=true;players.forEach(p=>{p.joined=false});
   showScreen('s-ready');
-  if(net&&net.role==='host'&&!net.partner&&roomNS)roomNS.presence({h:{c:net.code,s:'waiting'}}).catch(()=>{});
+  if(net&&net.role==='host'&&!net.partner)advertise('waiting');
 }
 function hostStart(i){net.ep++;net.rd=false;startLevel(i);showScreen(null)}
 function applyResume(s){
@@ -782,8 +819,8 @@ function netTick(dt){
 }
 
 /* ---------- menus ---------- */
-const SCREENS=['s-title','s-online','s-host','s-join','s-code','s-ready'];
-let focusIdx=0,codeChars=['A','A','A','A'];
+const SCREENS=['s-title','s-online','s-host','s-join','s-pass','s-ready'];
+let focusIdx=0;
 function menuOpen(){if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
   for(const s of SCREENS)$(s).hidden=s!==id;
@@ -798,47 +835,28 @@ const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-ski
 function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,f.length);f.forEach((b,j)=>b.classList.toggle('focus',j===focusIdx));try{f[focusIdx].focus({preventScroll:true});f[focusIdx].scrollIntoView({block:'nearest'})}catch(e){}}
 function curFocus(m){const f=focusables(m),i=f.indexOf(document.activeElement);return i>=0?i:Math.min(focusIdx,f.length-1)}
 function navMove(m,dir){
-  const f=focusables(m),i=curFocus(m),el=f[i];
-  if(el&&el.dataset.slot!=null){const s=+el.dataset.slot;
-    if(dir==='u'||dir==='d'){bumpSlot(s,dir==='u'?1:-1);return}
-    if(dir==='l'){if(s>0)focusSlot(s-1);return}
-    if(dir==='r'){if(s<3)focusSlot(s+1);else setFocus(m,f.indexOf($('code-join')));return}}
+  const f=focusables(m),i=curFocus(m);
   setFocus(m,i+(dir==='u'||dir==='l'?-1:1));
 }
-function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;
-  if(el.dataset.slot!=null){const s=+el.dataset.slot;if(s<3)focusSlot(s+1);else setFocus(m,f.indexOf($('code-join')));return}
-  el.click()}
+function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;el.click()}
 function navBack(m){if(m.id==='pause'){requestPause();return}const b=m.querySelector('[data-back]');if(b)b.click()}
 function handleMenuKey(e,m){
   const k=e.code;
   if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();navMove(m,{ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[k]);return}
   if(k==='Escape'){e.preventDefault();navBack(m);return}
-  if(m.id==='s-code'&&/^Key[A-Z]$/.test(k)){e.preventDefault();const a=document.activeElement,s=a&&a.dataset.slot!=null?+a.dataset.slot:0;
-    codeChars[s]=k.slice(3);renderSlots();if(s<3)focusSlot(s+1);else setFocus(m,focusables(m).indexOf($('code-join')));return}
-  if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}else if(a.dataset.slot!=null){e.preventDefault();navActivate(m)}}
+  if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}}
 }
-function buildSlots(){
-  const box=$('slots');
-  for(let i=0;i<4;i++){const d=document.createElement('div');d.className='slot';
-    const up=document.createElement('button');up.className='btn ar';up.dataset.act='up';up.dataset.i=i;up.dataset.skip='';up.textContent='▲';up.setAttribute('aria-label','Next letter');
-    const ch=document.createElement('button');ch.className='btn ch';ch.dataset.slot=i;ch.id='slot'+i;ch.setAttribute('aria-label','Letter '+(i+1));
-    const dn=document.createElement('button');dn.className='btn ar';dn.dataset.act='down';dn.dataset.i=i;dn.dataset.skip='';dn.textContent='▼';dn.setAttribute('aria-label','Previous letter');
-    d.append(up,ch,dn);box.append(d)}
-  renderSlots();
-}
-function renderSlots(){for(let i=0;i<4;i++)$('slot'+i).textContent=codeChars[i]}
-function bumpSlot(s,dir){codeChars[s]=LETTERS[mod(LETTERS.indexOf(codeChars[s])+dir,26)];renderSlots()}
-function focusSlot(s){const m=$('s-code');setFocus(m,focusables(m).indexOf($('slot'+s)))}
 const GAMES_EMPTY=$('games-empty').textContent;
 function renderGames(){
   const list=$('games');list.textContent='';
-  const games=(roomNS?roomNS.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.h&&p.presence.h.s==='waiting'&&/^[A-Z]{4}$/.test(p.presence.h.c||''));
+  const games=(roomNS?roomNS.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.h&&p.presence.h.s==='waiting'&&isId(p.presence.h.c));
   $('games-empty').hidden=games.length>0;
   $('games-empty').textContent=netKind==='p2p'&&performance.now()-lobbyAt<8000?'Looking for open games…':GAMES_EMPTY;
   for(const g of games){
-    const b=document.createElement('button');b.className='btn primary';b.dataset.code=g.presence.h.c;
+    const h=g.presence.h,pk=h.lk&&typeof h.pk==='string'&&/^[0-9a-f]{8}$/.test(h.pk)?h.pk:'';
+    const b=document.createElement('button');b.className='btn primary';b.dataset.gid=h.c;b.dataset.pk=pk;
     const nm=document.createElement('span'),sm=document.createElement('small');
-    nm.textContent=g.isMe&&netKind!=='p2p'?'Your game on another device':'…';sm.textContent='Code '+g.presence.h.c+' · waiting for a partner';
+    nm.textContent=g.isMe&&netKind!=='p2p'?'Your game on another device':'…';sm.textContent=pk?'🔒 Password needed · waiting for a partner':'Waiting for a partner';
     b.append(nm,sm);list.append(b);
     if(!g.isMe||netKind==='p2p')peerName(g).then(n=>{nm.textContent=n+'’s game'});
   }
@@ -847,7 +865,7 @@ function renderGames(){
 function signalText(){if(!net||net.rtt==null)return 'Signal: measuring…';const r=Math.round(net.rtt);return 'Signal: '+(r<120?'good':r<250?'fair':'weak')+' ('+r+' ms)'}
 function renderReady(){
   if(!net)return;
-  $('ready-level').textContent='Level '+(li+1)+' · '+L().name+'  ·  Code '+net.code;
+  $('ready-level').textContent='Level '+(li+1)+' · '+L().name;
   const box=$('ready-players');box.textContent='';
   const card=(name,col,status,ok,sub)=>{const d=document.createElement('div');d.className='pc';d.style.borderColor=col;
     const n=document.createElement('div');n.className='nm';n.style.color=col;n.textContent=name;
@@ -856,35 +874,31 @@ function renderReady(){
   const pr=partnerPeer();
   box.append(card(myName+' (you)',COLHEX[myIdx],net.rd?'Ready':'Not ready yet',net.rd,net.role==='host'?'Host':''));
   box.append(pr?card(net.partnerName,COLHEX[1-myIdx],pr.presence&&pr.presence.rd?'Ready':'Not ready yet',!!(pr.presence&&pr.presence.rd),signalText())
-              :card('Waiting for a partner…',COLHEX[1-myIdx],'They join with code '+net.code,false,''));
+              :card('Waiting for a partner…',COLHEX[1-myIdx],'They pick your game from the Join list',false,''));
   $('ready-btn').firstChild.textContent=net.rd?'Not ready after all':'I’m ready';
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.id==='pbtn')b.blur();
-  if(b.dataset.code&&b.closest('#games')){joinGame(b.dataset.code);return}
-  if(b.dataset.slot!=null){focusSlot(+b.dataset.slot);return}
+  if(b.dataset.gid&&b.closest('#games')){pickGame(b);return}
   const a=b.dataset.act;if(a&&ACT[a])ACT[a](b);
 });
 const ACT={
   local(){resetAll();mode='local';state='lobby';showScreen(null)},
   online(){showScreen('s-online');startP2P()},
-  host(){hostGame()},
+  host(){showHostSetup()},
+  openhost(){hostGame()},
+  passjoin(){passJoin()},
   join(){$('games-msg').textContent='';showScreen('s-join');setTimeout(()=>{if(!$('s-join').hidden)renderGames()},8200)},
   back(b){showScreen(b.dataset.to||'s-title')},
-  code(){$('code-msg').textContent='';showScreen('s-code')},
-  up(b){bumpSlot(+b.dataset.i,1)},
-  down(b){bumpSlot(+b.dataset.i,-1)},
-  joincode(){joinGame(codeChars.join(''))},
   ready(){if(!net)return;net.rd=!net.rd;renderReady()},
-  leave(){leaveOnline()},
+  leave(){if(!net&&!$('s-host').hidden){showScreen('s-online');return}leaveOnline()},
   resume(){requestPause()},
   restart(){requestRestart()},
   skip(){requestSkip()},
   quit(){if(online())leaveOnline();else{resetAll();mode='menu';showScreen('s-title')}},
   pause(){requestPause()},
 };
-buildSlots();
 
 /* ---------- landing preview ---------- */
 function predict(p){
