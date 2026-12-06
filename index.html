@@ -62,6 +62,9 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 #online-count i{width:8px;height:8px;border-radius:50%;background:#5be38a;box-shadow:0 0 8px rgba(91,227,138,.8)}
 #online-count.off i{background:#6f7796;box-shadow:none}
 #online-count[hidden]{display:none}
+/* in a level: small and quiet, left of the pause button */
+#online-count.mini{top:calc(max(8px,env(safe-area-inset-top)) + 14px);right:calc(max(8px,env(safe-area-inset-right)) + 56px);padding:3px 9px;gap:6px;font-size:11px;opacity:.6;pointer-events:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(12,14,28,.45)}
+#online-count.mini i{width:6px;height:6px}
 #online-note:empty{display:none}
 #toasts{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 46px);right:max(14px,env(safe-area-inset-right));z-index:41;display:grid;gap:8px;width:min(300px,calc(100vw - 28px))}
 .toast{background:rgba(12,14,28,.9);border:1px solid rgba(111,242,224,.28);border-radius:16px;padding:12px 14px;display:grid;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,.4);
@@ -376,17 +379,21 @@ const gauss=(x,c,w,h)=>h*Math.exp(-(((x-c)/w)**2));
 // Sky Orchard: every 15000 units a pair of short, steep ramps that throw you into the air, with easy rolling
 // ground in between. Taller or wider ramps stop a rider dead (tested with a simple bot: 550 high already fails)
 const ramps=x=>{const u=x-Math.round(x/15000)*15000;return gauss(u,-1300,700,500)+gauss(u,1300,700,500)};
+// the landmark mountains: the hills (gaussians) plus bigger swells on their flanks, so the long climb is ridden by
+// pumping swell after swell (bots crossed these more often than the old, half-size mountains without them)
+const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[[0,19200,2400]];
+const climb=pk=>x=>{let g=0,f=0;for(const [c,w,h] of pk){const e=Math.exp(-(((x-c)/w)**2));g+=h*e;f+=e}return g+wave(x,2200,280*Math.sqrt(Math.min(1,f)))};
 const LEVELS=[
  {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
  {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,
-  peaks:[[0,8320,1400]],ground:x=>wave(x,1700,140)+wave(x,8000,180,.5)+gauss(x,0,8320,1400)},
+  peaks:RIDGE,ground:(c=>x=>wave(x,1700,140)+wave(x,8000,180,.5)+c(x))(climb(RIDGE))},
  {name:'Moonswell',desc:'Half gravity, huge air. Use gravity to come down on the far side of each swell.',dist:420000,time:270,biome:2,g:0.5,
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
  {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,
   wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,
-  peaks:[[-9600,3840,1150],[9600,3840,1150]],ground:x=>wave(x,1900,160)+gauss(x,-9600,3840,1150)+gauss(x,9600,3840,1150)},
+  peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
  {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
  {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,
@@ -395,7 +402,7 @@ const LEVELS=[
  {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,
-  ground:x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+gauss(x,0,9600,1200),peaks:[[0,9600,1200]]},
+  ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
@@ -1354,11 +1361,15 @@ function notify(text){ // a short note at the top right that fades by itself
   const d=document.createElement('div');d.className='toast note';d.textContent=text;$('toasts').append(d);
   setTimeout(()=>d.remove(),5000);
 }
+function updateCount(){ // the green dot and the count: big on the menus, small in a level (left of the pause button)
+  const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers(),menu=SCREENS.some(id=>!$(id).hidden);
+  const cnt=$('online-count');cnt.hidden=!(menu||inGame())||netKind==='none'||netKind==='claude';
+  cnt.classList.toggle('mini',!menu);cnt.classList.toggle('off',!on);
+  const tx=on?t('{0} online',ps.length):t('Offline'),sp=cnt.querySelector('span');if(sp.textContent!==tx)sp.textContent=tx;
+}
 function updateLobbyUI(){
   const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers();
-  // the green dot and the count: on the menus only (in a level the pause button sits there)
-  const cnt=$('online-count');cnt.hidden=!SCREENS.some(id=>!$(id).hidden)||netKind==='none'||netKind==='claude';
-  cnt.classList.toggle('off',!on);cnt.querySelector('span').textContent=on?t('{0} online',ps.length):t('Offline');
+  updateCount();
   // the Online screen's list
   if(!$('s-online').hidden)renderPeople(ps,on);
   // requests to me: one card each, until the asker takes it back or I answer
@@ -1425,7 +1436,7 @@ function readyStep(d){
 setInterval(()=>{ // what I'm doing, for the list; and reconnecting the lobby after a failed start
   if(lobbyOn()){const a=JSON.stringify(activity());if(a!==lastAct){lastAct=a;roomNS.presence({a:JSON.parse(a)}).catch(()=>{})}}
   else if(netKind==='p2p-lazy'&&p2pErr&&myName&&performance.now()-p2pTriedAt>15000)startP2P();
-  updateOnlineAvail();
+  updateOnlineAvail();updateCount();
 },1000);
 function signalText(){if(!net||net.rtt==null)return t('Signal: measuring…');const r=Math.round(net.rtt);return t('Signal: {0} ({1} ms)',t(r<120?'good':r<250?'fair':'weak'),r)}
 function renderReady(){
