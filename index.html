@@ -212,10 +212,113 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 {
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
+/* ---------- language: English or German ---------- */
+// the first of the browser's languages that the game has (any German: de-DE, de-CH, de-AT, Swiss German ...),
+// else English. ?lang=de or ?lang=en overrides it. German avoids "ß", so one text works in Switzerland too.
+const LANG=(()=>{try{
+  const q=new URLSearchParams(location.search).get('lang');if(q==='de'||q==='en')return q;
+  const ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];
+  for(const l of ls){const b=String(l).toLowerCase().split(/[-_]/)[0];if(b==='de'||b==='gsw')return 'de';if(b==='en')return 'en'}
+}catch(e){}return 'en'})();
+// German texts, keyed by the English text. {0}, {1} are filled in by t(). A text missing here stays English.
+const DE={
+  // menus (HTML)
+  'Your name':'Dein Name','Type your name':'Gib deinen Namen ein',
+  'It shows on the leaderboard and to your partner online.':'Er steht in der Bestenliste und ist online für deinen Partner sichtbar.',
+  'Continue':'Weiter','Back':'Zurück',
+  'Two riders start at opposite ends of a long world. Find each other as fast as you can.':'Zwei Fahrer starten an den beiden Enden einer langen Welt. Findet einander so schnell ihr könnt.',
+  'Riding as':'Du fährst als','Change':'Ändern',
+  'Single player':'Einzelspieler','Ride alone. Your partner\'s ball is broken, so it\'s a long way':'Fahr allein. Die Kugel deines Partners ist kaputt, der Weg ist also lang',
+  'Local co-op':'Lokal zu zweit','Two players on this screen, split top and bottom':'Zwei Spieler an diesem Bildschirm, oben und unten geteilt',
+  'Online':'Online','Each player on their own device':'Jeder Spieler am eigenen Gerät',
+  'Leaderboard':'Bestenliste','The fastest times on every level':'Die schnellsten Zeiten jedes Levels',
+  'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
+  'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
+  'Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc, um alle Steuerungen zu sehen.',
+  'One player hosts, the other opens this same link and joins.':'Einer eröffnet ein Spiel, der andere öffnet denselben Link und tritt bei.',
+  'Host a game':'Spiel eröffnen','Open a game and wait for your partner':'Eröffne ein Spiel und warte auf deinen Partner',
+  'Join a game':'Spiel beitreten','Pick an open game from the list':'Wähl ein offenes Spiel aus der Liste',
+  'Connecting…':'Verbinde…','A newer version is out':'Eine neuere Version ist da',
+  'Reload to see the same open games as everyone else':'Neu laden, um dieselben offenen Spiele wie alle anderen zu sehen',
+  'Pairs':'Paare','Previous level':'Vorheriges Level','Next level':'Nächstes Level',
+  'Password (optional)':'Passwort (optional)','Leave empty for an open game':'Leer lassen für ein offenes Spiel',
+  'Open game':'Spiel eröffnen','It shows up in everyone’s Join list':'Es erscheint bei allen in der Liste zum Beitreten','Cancel':'Abbrechen',
+  'No open games right now. Ask your partner to open this link and choose Online, then Host a game. The list updates by itself.':'Gerade gibt es keine offenen Spiele. Bitte deinen Partner, diesen Link zu öffnen und Online, dann Spiel eröffnen zu wählen. Die Liste aktualisiert sich von selbst.',
+  'Password':'Passwort','This game is locked. Ask the host for the password.':'Dieses Spiel ist gesperrt. Frag den Gastgeber nach dem Passwort.',
+  'Join':'Beitreten','Ready check':'Bereit?','The level starts when both of you are ready.':'Das Level startet, wenn ihr beide bereit seid.',
+  'I\'m ready':'Ich bin bereit','I’m ready':'Ich bin bereit','Leave game':'Spiel verlassen',
+  'Partner disconnected':'Verbindung zum Partner weg','They can open this link again, choose Online, then Join a game.':'Dein Partner kann den Link erneut öffnen und Online, dann Spiel beitreten wählen.',
+  'Paused':'Pause','Resume':'Weiter','Restart level':'Level neu starten','Skip level':'Level überspringen','Back to title':'Zum Hauptmenü',
+  'Only the host can restart or skip a level.':'Nur der Gastgeber kann ein Level neu starten oder überspringen.',
+  'Controller':'Controller','Keyboard':'Tastatur','Touch':'Touch','Pause':'Pause',
+  'gravity':'Schwerkraft','gravity ·':'Schwerkraft ·','or':'oder','boost / glide':'Boost / Gleiten','restart ·':'Neustart ·','pause':'Pause','Local P2:':'Lokal P2:',
+  'Hold the left half to boost / glide':'Linke Hälfte halten: Boost / Gleiten','Hold the right half for gravity':'Rechte Hälfte halten: Schwerkraft',
+  'Hold gravity going downhill and let go before the climb. The dotted arc shows where you land: green keeps your speed and builds a flow chain. The boost / glide button boosts you on the ground and glides with a small push in the air. It burns energy fast, and only bubbles and smooth landings refill it. Your energy is the glow around your ball: bright and wide when full, gone when empty. When you slow to a crawl, the pull of your partner nudges you along.':
+    'Halte bergab die Schwerkraft und lass vor dem Anstieg los. Der gepunktete Bogen zeigt, wo du landest: Grün hält dein Tempo und baut eine Flow-Kette auf. Die Boost-/Gleiten-Taste beschleunigt dich am Boden und lässt dich in der Luft mit einem kleinen Schub gleiten. Sie verbraucht schnell Energie, und nur Blasen und saubere Landungen füllen sie wieder auf. Deine Energie ist das Leuchten um deine Kugel: hell und weit, wenn sie voll ist, weg, wenn sie leer ist. Wirst du fast ganz langsam, zieht dich dein Partner sanft weiter.',
+  // levels (the English names stay the leaderboard's keys)
+  'First Swell':'Erste Welle','Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
+    'Rollt aufeinander zu. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
+  'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
+  'Moonswell':'Mondwelle','Half gravity, huge air. Use gravity to come down on the far side of each swell.':'Halbe Schwerkraft, riesige Sprünge. Nutz die Schwerkraft, um hinter jeder Welle wieder herunterzukommen.',
+  'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
+  'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
+  'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 300 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 300 Energie aus Blasen gesammelt hat.',
+  'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.':
+    'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
+  'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
+  'Long Night':'Lange Nacht','The longest crossing, in the dark. Few bubbles, so every smooth landing counts.':'Die längste Strecke, im Dunkeln. Wenige Blasen, also zählt jede saubere Landung.',
+  // in the game
+  'You paused the game for both of you.':'Du hast das Spiel für euch beide pausiert.','Your partner paused the game.':'Dein Partner hat das Spiel pausiert.',
+  'Featherlight':'Federleicht','Smooth':'Sauber','Chain broken':'Kette gerissen','Gate closed: {0} / {1}':'Tor zu: {0} / {1}',
+  'Together.':'Zusammen.','Time':'Zeit','Next:':'Als Nächstes:','Level':'Level','Loop':'Runde','Gate':'Tor','Wind':'Wind','calm':'still',
+  'Loading…':'Lädt…',
+  'No times yet. Finish this level in single player to be the first.':'Noch keine Zeiten. Schaff dieses Level im Einzelspieler als Erster.',
+  'No times yet. Finish this level online to be the first.':'Noch keine Zeiten. Schafft dieses Level online als Erste.',
+  'Could not load the leaderboard. Check your internet connection.':'Die Bestenliste lässt sich nicht laden. Prüf deine Internetverbindung.',
+  'Someone':'Jemand','Your partner':'Dein Partner','You (other device)':'Du (anderes Gerät)',
+  'Connected to the game server.':'Mit dem Spielserver verbunden.',
+  'Could not reach the game server. Check your internet connection, then go back and try again.':'Der Spielserver ist nicht erreichbar. Prüf deine Internetverbindung, geh zurück und versuch es noch einmal.',
+  'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online-Spiel ist in dieser Ansicht nicht verfügbar. Öffne das Spiel angemeldet auf claude.ai.',
+  'Online play is not available here.':'Online-Spiel ist hier nicht verfügbar.',
+  'Opening your game…':'Dein Spiel wird eröffnet…',
+  'Your game is open and locked with your password. Waiting for a partner: they choose Online, then Join a game and type the password.':'Dein Spiel ist offen und mit deinem Passwort gesperrt. Warte auf einen Partner: Er wählt Online, dann Spiel beitreten, und gibt das Passwort ein.',
+  'Your game is open. Waiting for a partner: they choose Online, then Join a game.':'Dein Spiel ist offen. Warte auf einen Partner: Er wählt Online, dann Spiel beitreten.',
+  'Could not open a game ({0}). Try again.':'Das Spiel liess sich nicht eröffnen ({0}). Versuch es noch einmal.',
+  'Joining {0}…':'Trete bei: {0}…','That game already has two players.':'Dieses Spiel hat schon zwei Spieler.','Could not join ({0}).':'Beitreten fehlgeschlagen ({0}).',
+  'Could not reach {0}. It may have closed. Try again.':'{0} ist nicht erreichbar. Vielleicht ist es schon zu. Versuch es noch einmal.',
+  'Type the password first.':'Gib zuerst das Passwort ein.','Wrong password. Check it with the host.':'Falsches Passwort. Frag beim Gastgeber nach.',
+  '{0} lost the connection. Waiting for them to come back: {1} s.':'{0} hat die Verbindung verloren. Warte auf die Rückkehr: {1} s.',
+  'Looking for open games…':'Suche offene Spiele…','Your game on another device':'Dein Spiel auf einem anderen Gerät',
+  '🔒 Password needed · waiting for a partner':'🔒 Passwort nötig · wartet auf einen Partner','Waiting for a partner':'Wartet auf einen Partner',
+  '{0}’s game':'Spiel von {0}','Signal: measuring…':'Signal: wird gemessen…','Signal: {0} ({1} ms)':'Signal: {0} ({1} ms)','good':'gut','fair':'mittel','weak':'schwach',
+  '{0} (you)':'{0} (du)','Ready':'Bereit','Not ready yet':'Noch nicht bereit','Host':'Gastgeber',
+  'Waiting for a partner…':'Warte auf einen Partner…','They pick your game from the Join list':'Er wählt dein Spiel in der Liste zum Beitreten','Not ready after all':'Doch nicht bereit',
+  'Player {0} · press any button on a controller':'Spieler {0} · drück eine Taste am Controller',
+  'or tap the screen, or use W A S D':'oder tipp auf den Bildschirm, oder nutz W A S D','or W A S D on the keyboard (click the game first)':'oder W A S D auf der Tastatur (zuerst ins Spiel klicken)',
+  'or the arrow keys / Enter on the keyboard':'oder die Pfeiltasten / Enter auf der Tastatur','The level starts when both players have joined.':'Das Level startet, wenn beide Spieler dabei sind.',
+  'Your partner’s ball is this way':'Die Kugel deines Partners ist in dieser Richtung','Your partner is this way':'Dein Partner ist in dieser Richtung',
+  'It’s broken: ride all the way to it':'Sie ist kaputt: Fahr den ganzen Weg zu ihr','Ride to them to finish the level':'Fahrt zueinander, um das Level zu beenden','Don’t show again':'Nicht mehr zeigen',
+  'Partner not connected':'Partner nicht verbunden',
+  'RT gravity  ·  LT or A boost / glide':'RT Schwerkraft  ·  LT oder A Boost / Gleiten','S gravity  ·  W boost / glide':'S Schwerkraft  ·  W Boost / Gleiten','↓ gravity  ·  ↑ boost / glide':'↓ Schwerkraft  ·  ↑ Boost / Gleiten',
+  'Ride toward your partner. Green landing marks keep your flow.':'Fahr zu deinem Partner. Grüne Landemarken halten deinen Flow.',
+  'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
+  'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
+  'Waiting for {0}…':'Warte auf {0}…','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
+};
+const t=(en,...a)=>{const v=LANG==='de'&&DE[en]!=null?DE[en]:en;return a.length?v.replace(/\{(\d)\}/g,(_,i)=>a[i]):v};
+const tr=t;
+// the HTML menus are written in English: swap their texts (and placeholders, labels) once at start
+(()=>{
+  document.documentElement.lang=LANG;if(LANG==='en')return;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),ns=[];while(w.nextNode())ns.push(w.currentNode);
+  for(const n of ns){if(n.parentNode.closest('script,style'))continue;const k=n.nodeValue.trim();if(k&&DE[k]!=null)n.nodeValue=n.nodeValue.replace(k,DE[k])}
+  for(const el of document.querySelectorAll('[placeholder],[aria-label]'))for(const at of ['placeholder','aria-label']){const v=el.getAttribute(at);if(v&&DE[v]!=null)el.setAttribute(at,DE[v])}
+})();
+
 let W=0,H=0,DPR=1;
 function fsLabels(){
   const on=!!document.fullscreenElement;
-  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled;b.firstChild.textContent=on?'Exit full screen':'Full screen';
+  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled;b.firstChild.textContent=t(on?'Exit full screen':'Full screen');
     const sm=b.querySelector('small');if(sm)sm.hidden=on});
 }
 document.addEventListener('fullscreenchange',fsLabels);fsLabels();
@@ -481,10 +584,10 @@ function setPaused(v,by){
   if(v&&el.hidden){el.hidden=false;
     const hostOnly=online()&&net.role!=='host';
     el.querySelectorAll('[data-hostonly]').forEach(b=>b.disabled=hostOnly||state==='lobby');$('hostonly-note').hidden=!hostOnly;
-    $('quit-btn').textContent=online()?'Leave game':'Back to title';
+    $('quit-btn').textContent=t(online()?'Leave game':'Back to title');
     requestAnimationFrame(()=>setFocus(el,0))}
   if(!v)el.hidden=true;
-  $('pause-by').textContent=v&&online()?(pauseBy&&net&&pauseBy===net.myPeer?'You paused the game for both of you.':'Your partner paused the game.'):'';
+  $('pause-by').textContent=v&&online()?t(pauseBy&&net&&pauseBy===net.myPeer?'You paused the game for both of you.':'Your partner paused the game.'):'';
 }
 const canPause=()=>inGame()||(mode==="local"&&state==="lobby");
 function requestPause(){
@@ -545,7 +648,7 @@ function step(p,dt){
   // feather clouds: motes stick while inside one, and fall off over time (faster while rolling on the ground)
   let inCloud=false;const cm=Math.floor(p.x/CM);
   for(let k=cm-1;k<=cm+1;k++)for(const fc of feathersIn(k)){const u=(p.x-fc.x)/fc.rx,v=(p.y-fc.y)/fc.ry;if(u*u+v*v<1)inCloud=true}
-  if(inCloud){if(fe<0.3&&state==='play')p.pop={text:'Featherlight',t:1.3,good:true,feather:true};p.feather=Math.min(1,fe+3.5*dt)}
+  if(inCloud){if(fe<0.3&&state==='play')p.pop={text:t('Featherlight'),t:1.3,good:true,feather:true};p.feather=Math.min(1,fe+3.5*dt)}
   else if(fe>0)p.feather=Math.max(0,fe-dt/FEATHER_TIME*(p.grounded?1.6:1));
   const c=Math.floor(p.x/CH);
   for(let k=c-1;k<=c+1;k++)for(const o of orbsIn(k)){
@@ -564,10 +667,10 @@ function landing(p,imp,s,nl){
   if(downhill&&ratio<0.42){
     p.combo=Math.min(p.combo+1,8);
     const gain=Math.round(2+1.5*p.combo);p.energy=Math.min(E_MAX,p.energy+gain);
-    p.pop={text:(p.combo>1?'Flow ×'+p.combo:'Smooth')+'  +'+gain,t:1.3,good:true};
+    p.pop={text:(p.combo>1?'Flow ×'+p.combo:t('Smooth'))+'  +'+gain,t:1.3,good:true};
     rumble(p,0.15+p.combo*0.04,60);return true;
   }
-  if(ratio>0.6||(!downhill&&ratio>0.3)){if(p.combo>1)p.pop={text:'Chain broken',t:1,good:false};p.combo=0}
+  if(ratio>0.6||(!downhill&&ratio>0.3)){if(p.combo>1)p.pop={text:t('Chain broken'),t:1,good:false};p.combo=0}
   return false;
 }
 // sparks thrown upward in a fan, like dirt off a hard landing; size is in world units
@@ -577,7 +680,7 @@ function spray(x,y,n,col,spd,size){for(let i=0;i<n;i++){const a=Math.PI*(0.08+0.
 function burst(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=spd*(0.3+Math.random()*0.7);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6+Math.random()*0.6,max:1.2,col})}if(particles.length>1000)particles.splice(0,particles.length-1000)}
 
 function winBanner(t){
-  banner={title:'Together.',lines:['Time '+fmtTime(t),'Next: '+LEVELS[(li+1)%LEVELS.length].name]};
+  banner={title:tr('Together.'),lines:[tr('Time')+' '+fmtTime(t),tr('Next:')+' '+tr(LEVELS[(li+1)%LEVELS.length].name)]};
   // the leaderboard: online, the host records the pair's time and passes the result to the guest;
   // in local co-op the screen just shows the level's best online times
   const key=li+'|'+(net?net.ep:'local');if(boardDone===key)return;boardDone=key;
@@ -617,12 +720,12 @@ function boardRows(b){ // the top 5, and the pair's own place below them if it i
 function boardStep(d){boardLevel=(boardLevel+d+LEVELS.length)%LEVELS.length;showBoard()}
 function showBoard(){
   const lv=LEVELS[boardLevel],req=++boardReq,list=$('board-list');
-  $('board-level').textContent='Level '+(boardLevel+1)+' · '+lv.name;
-  list.textContent='';$('board-msg').textContent='Loading…';
+  $('board-level').textContent=t('Level')+' '+(boardLevel+1)+' · '+t(lv.name);
+  list.textContent='';$('board-msg').textContent=t('Loading…');
   for(const b of document.querySelectorAll('#board-seg .btn'))b.classList.toggle('on',(b.dataset.act==='boardsolo')===boardSolo);
   boardGet(lv.name+(boardSolo?' solo':'')).then(j=>{
     if(req!==boardReq)return;
-    $('board-msg').textContent=j.top.length?'':boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.';
+    $('board-msg').textContent=j.top.length?'':t(boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.');
     const me=String(myName).toLowerCase();
     j.top.forEach((e,i)=>{
       const row=document.createElement('li');if(e.a.toLowerCase()===me||e.b.toLowerCase()===me)row.className='me';
@@ -631,7 +734,7 @@ function showBoard(){
       rk.textContent=(i+1)+'.';nm.textContent=boardSolo?e.a:e.a+' & '+e.b;tm.textContent=fmtTime(e.t);
       row.append(rk,nm,tm);list.append(row);
     });
-  }).catch(()=>{if(req===boardReq)$('board-msg').textContent='Could not load the leaderboard. Check your internet connection.'});
+  }).catch(()=>{if(req===boardReq)$('board-msg').textContent=t('Could not load the leaderboard. Check your internet connection.')});
 }
 function fmtTime(t){t=Math.max(0,t);const m=Math.floor(t/60),sec=t-m*60;return m+':'+sec.toFixed(1).padStart(4,'0')}
 function startFusion(mx,my){
@@ -646,7 +749,7 @@ function checkMeet(){
   prevSide=side;
   if(!(close||crossed))return;
   const need=L().need||0;
-  if(levelGathered<need){if(gateMsgT<=0){const t='Gate closed: '+(levelGathered|0)+' / '+need;players.forEach(p=>p.pop={text:t,t:2.5,good:false});gateMsgT=3;if(online())send({k:'gate',t})}return}
+  if(levelGathered<need){if(gateMsgT<=0){const g=levelGathered|0,msg=t('Gate closed: {0} / {1}',g,need);players.forEach(p=>p.pop={text:msg,t:2.5,good:false});gateMsgT=3;if(online())send({k:'gate',t:'Gate closed: '+g+' / '+need,g,n:need})}return}
   winBanner(levelT);
   const mx=(a.x+b.x)/2,my=Math.max((a.y+b.y)/2,ground(mx)+180);
   startFusion(mx,my);
@@ -847,7 +950,7 @@ function setNick(v){
 function showNameScreen(){$('name-in').value='';$('name-go').disabled=true;$('name-back').hidden=!myName;showScreen('s-name')}
 $('name-in').addEventListener('input',e=>{$('name-go').disabled=!cleanName(e.target.value)});
 function peerName(p){
-  if(netKind==='p2p')return Promise.resolve(cleanName(p&&p.presence&&p.presence.nm)||'Someone');
+  if(netKind==='p2p')return Promise.resolve(cleanName(p&&p.presence&&p.presence.nm)||t('Someone'));
   return nameOf(p&&p.by);
 }
 async function nameOf(by){
@@ -860,10 +963,10 @@ function updateOnlineAvail(){
   document.querySelectorAll('[data-net]').forEach(b=>b.disabled=!ok);
   // once online play is ready, move the menu focus from Back to Host a game
   if(ok&&!was&&!$('s-online').hidden){const m=$('s-online');setFocus(m,focusables(m).findIndex(x=>x.dataset.act==='host'))}
-  $('online-note').textContent=!roomTried?'Connecting…'
+  $('online-note').textContent=t(!roomTried?'Connecting…'
     :ok?(netKind==='p2p'?'Connected to the game server.':'')
     :netKind==='p2p-lazy'?(p2pErr?'Could not reach the game server. Check your internet connection, then go back and try again.':'Connecting…')
-    :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.');
+    :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.'));
 }
 function send(d){if(net)net.room.emit('ev',d).catch(()=>{})}
 function makeId(){const a=new Uint8Array(10);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')}
@@ -879,7 +982,7 @@ const waitFor=(fn,ms)=>new Promise(res=>{const t0=performance.now();const tick=(
 
 function startNet(gr,code,role,ix){
   resetAll();mode='online';myIdx=ix;
-  net={room:gr,code,role,ix,ep:0,seenEp:null,partner:null,partnerName:'Your partner',lastPartner:null,waitT:0,rtt:null,rd:false,myPeer:null,pingT:0,pendingResume:null,uiT:0};
+  net={room:gr,code,role,ix,ep:0,seenEp:null,partner:null,partnerName:t('Your partner'),lastPartner:null,waitT:0,rtt:null,rd:false,myPeer:null,pingT:0,pendingResume:null,uiT:0};
   state='ready';
   gr.presence({role,ix,rd:0,nm:myName}).catch(()=>{});
   gr.on('ev',onEv,()=>{});
@@ -892,25 +995,25 @@ function showHostSetup(){
 async function hostGame(){
   if(!roomNS||net||hostBusy)return;hostBusy=true;
   const pw=$('host-pass').value.trim().slice(0,32),id=makeId();
-  $('host-setup').hidden=true;$('host-msg').textContent='Opening your game…';showScreen('s-host');
+  $('host-setup').hidden=true;$('host-msg').textContent=t('Opening your game…');showScreen('s-host');
   try{
     const gr=await roomNS.join(await roomFor(id,pw));
     startNet(gr,id,'host',0);net.pk=pw?await passCheck(id,pw):'';showScreen('s-host');
     advertise('waiting');
-    $('host-msg').textContent=(pw?'Your game is open and locked with your password. ':'Your game is open. ')
-      +'Waiting for a partner: they choose Online, then Join a game'+(pw?' and type the password.':'.');
-  }catch(e){$('host-setup').hidden=false;$('host-msg').textContent='Could not open a game ('+((e&&e.code)||'error')+'). Try again.'}
+    $('host-msg').textContent=t(pw?'Your game is open and locked with your password. Waiting for a partner: they choose Online, then Join a game and type the password.'
+      :'Your game is open. Waiting for a partner: they choose Online, then Join a game.');
+  }catch(e){$('host-setup').hidden=false;$('host-msg').textContent=t('Could not open a game ({0}). Try again.',(e&&e.code)||'error')}
   hostBusy=false;
 }
 async function joinGame(id,pw,msg,label){
   if(!roomNS||net||joinBusy||!isId(id))return;joinBusy=true;
-  msg.textContent='Joining '+label+'…';
+  msg.textContent=t('Joining {0}…',label);
   try{
-    let gr;try{gr=await roomNS.join(await roomFor(id,pw))}catch(e){msg.textContent=e&&e.code==='full'?'That game already has two players.':'Could not join ('+((e&&e.code)||'error')+').';return}
+    let gr;try{gr=await roomNS.join(await roomFor(id,pw))}catch(e){msg.textContent=e&&e.code==='full'?t('That game already has two players.'):t('Could not join ({0}).',(e&&e.code)||'error');return}
     const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),6000);
-    if(!host){gr.leave().catch(()=>{});msg.textContent='Could not reach '+label+'. It may have closed. Try again.';return}
+    if(!host){gr.leave().catch(()=>{});msg.textContent=t('Could not reach {0}. It may have closed. Try again.',label);return}
     const others=gr.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest'));
-    if(others.length>1){gr.leave().catch(()=>{});msg.textContent='That game already has two players.';return}
+    if(others.length>1){gr.leave().catch(()=>{});msg.textContent=t('That game already has two players.');return}
     msg.textContent='';
     startNet(gr,id,'guest',host.presence.ix===1?0:1);
     onGamePeers();
@@ -925,8 +1028,8 @@ function pickGame(b){
 }
 async function passJoin(){
   const g=pickedGame;if(!g)return;const pw=$('pass-in').value.trim().slice(0,32);
-  if(!pw){$('pass-msg').textContent='Type the password first.';return}
-  if(await passCheck(g.id,pw)!==g.pk){$('pass-msg').textContent='Wrong password. Check it with the host.';return}
+  if(!pw){$('pass-msg').textContent=t('Type the password first.');return}
+  if(await passCheck(g.id,pw)!==g.pk){$('pass-msg').textContent=t('Wrong password. Check it with the host.');return}
   joinGame(g.id,pw,$('pass-msg'),g.label);
 }
 function leaveOnline(){
@@ -944,7 +1047,7 @@ function onGamePeers(){
   else if(!cur&&net.partner)partnerLeft();
 }
 function partnerJoined(p){
-  net.partner=p.peer;net.partnerName=p.isMe?'You (other device)':'Your partner';
+  net.partner=p.peer;net.partnerName=t(p.isMe?'You (other device)':'Your partner');
   if(!p.isMe||netKind==='p2p')peerName(p).then(n=>{if(net&&net.partner===p.peer){net.partnerName=n;renderReady()}});
   if(net.role==='host')advertise('playing');
   if(net.waitT>0&&inGame()){
@@ -987,7 +1090,7 @@ function onEv(msg){
   }else if(d.k==='board'&&d.lv===L().name&&Array.isArray(d.top)){
     winBoard={top:cleanBoard(d.top),rank:num(d.rank)|0,best:num(d.best),a:net.partnerName,b:myName};
   }else if(d.k==='gate'&&typeof d.t==='string'){
-    players[myIdx].pop={text:d.t.slice(0,40),t:2.5,good:false};
+    players[myIdx].pop={text:Number.isFinite(d.g)&&Number.isFinite(d.n)?t('Gate closed: {0} / {1}',d.g|0,d.n|0):d.t.slice(0,40),t:2.5,good:false}; // numbers, so each side reads it in its own language
   }else if(d.k==='pause'&&net.role==='host'&&inGame()){
     setPaused(!!d.v,msg.peer);
   }
@@ -1028,7 +1131,7 @@ function netTick(dt){
   if(net.role==='host'&&state==='ready'&&net.rd&&pr&&pr.presence&&pr.presence.rd)hostStart(li);
   if(net.waitT>0){
     net.waitT-=dt;
-    $('wait-msg').textContent=net.partnerName+' lost the connection. Waiting for them to come back: '+Math.ceil(Math.max(0,net.waitT))+' s.';
+    $('wait-msg').textContent=t('{0} lost the connection. Waiting for them to come back: {1} s.',net.partnerName,Math.ceil(Math.max(0,net.waitT)));
     if(net.waitT<=0)toReady();
   }
   const me=players[myIdx];
@@ -1077,31 +1180,31 @@ function renderGames(){
   const list=$('games');list.textContent='';
   const games=(roomNS?roomNS.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.h&&p.presence.h.s==='waiting'&&isId(p.presence.h.c));
   $('games-empty').hidden=games.length>0;
-  $('games-empty').textContent=netKind==='p2p'&&performance.now()-lobbyAt<8000?'Looking for open games…':GAMES_EMPTY;
+  $('games-empty').textContent=netKind==='p2p'&&performance.now()-lobbyAt<8000?t('Looking for open games…'):GAMES_EMPTY;
   for(const g of games){
     const h=g.presence.h,pk=h.lk&&typeof h.pk==='string'&&/^[0-9a-f]{8}$/.test(h.pk)?h.pk:'';
     const b=document.createElement('button');b.className='btn primary';b.dataset.gid=h.c;b.dataset.pk=pk;
     const nm=document.createElement('span'),sm=document.createElement('small');
-    nm.textContent=g.isMe&&netKind!=='p2p'?'Your game on another device':'…';sm.textContent=pk?'🔒 Password needed · waiting for a partner':'Waiting for a partner';
+    nm.textContent=g.isMe&&netKind!=='p2p'?t('Your game on another device'):'…';sm.textContent=t(pk?'🔒 Password needed · waiting for a partner':'Waiting for a partner');
     b.append(nm,sm);list.append(b);
-    if(!g.isMe||netKind==='p2p')peerName(g).then(n=>{nm.textContent=n+'’s game'});
+    if(!g.isMe||netKind==='p2p')peerName(g).then(n=>{nm.textContent=t('{0}’s game',n)});
   }
   const m=$('s-join');if(!m.hidden){const f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)))}
 }
-function signalText(){if(!net||net.rtt==null)return 'Signal: measuring…';const r=Math.round(net.rtt);return 'Signal: '+(r<120?'good':r<250?'fair':'weak')+' ('+r+' ms)'}
+function signalText(){if(!net||net.rtt==null)return t('Signal: measuring…');const r=Math.round(net.rtt);return t('Signal: {0} ({1} ms)',t(r<120?'good':r<250?'fair':'weak'),r)}
 function renderReady(){
   if(!net)return;
-  $('ready-level').textContent='Level '+(li+1)+' · '+L().name;
+  $('ready-level').textContent=t('Level')+' '+(li+1)+' · '+t(L().name);
   const box=$('ready-players');box.textContent='';
   const card=(name,col,status,ok,sub)=>{const d=document.createElement('div');d.className='pc';d.style.borderColor=col;
     const n=document.createElement('div');n.className='nm';n.style.color=col;n.textContent=name;
     const s=document.createElement('div');s.className='st'+(ok?' ok':'');s.textContent=status;d.append(n,s);
     if(sub){const t=document.createElement('div');t.className='st';t.textContent=sub;d.append(t)}return d};
   const pr=partnerPeer();
-  box.append(card(myName+' (you)',COLHEX[myIdx],net.rd?'Ready':'Not ready yet',net.rd,net.role==='host'?'Host':''));
-  box.append(pr?card(net.partnerName,COLHEX[1-myIdx],pr.presence&&pr.presence.rd?'Ready':'Not ready yet',!!(pr.presence&&pr.presence.rd),signalText())
-              :card('Waiting for a partner…',COLHEX[1-myIdx],'They pick your game from the Join list',false,''));
-  $('ready-btn').firstChild.textContent=net.rd?'Not ready after all':'I’m ready';
+  box.append(card(t('{0} (you)',myName),COLHEX[myIdx],t(net.rd?'Ready':'Not ready yet'),net.rd,net.role==='host'?t('Host'):''));
+  box.append(pr?card(net.partnerName,COLHEX[1-myIdx],t(pr.presence&&pr.presence.rd?'Ready':'Not ready yet'),!!(pr.presence&&pr.presence.rd),signalText())
+              :card(t('Waiting for a partner…'),COLHEX[1-myIdx],t('They pick your game from the Join list'),false,''));
+  $('ready-btn').firstChild.textContent=t(net.rd?'Not ready after all':'I’m ready');
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -1397,10 +1500,10 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.textAlign='center';ctx.textBaseline='middle';
     const anyone=players.some(q=>q.joined);let y=vy+vh/2;
     ctx.fillStyle=css(COLORS[p.i]);ctx.font=FONT(700,clamp(vw/30,15,20));
-    ctx.fillText('Player '+(p.i+1)+' · press any button on a controller',vx+vw/2,y);
+    ctx.fillText(t('Player {0} · press any button on a controller',p.i+1),vx+vw/2,y);
     ctx.fillStyle='rgba(238,242,255,.7)';ctx.font=FONT(500,14);
-    ctx.fillText(p.i===0?(usedTouch?'or tap the screen, or use W A S D':'or W A S D on the keyboard (click the game first)'):'or the arrow keys / Enter on the keyboard',vx+vw/2,y+28);
-    if(anyone)ctx.fillText('The level starts when both players have joined.',vx+vw/2,y+52);
+    ctx.fillText(t(p.i===0?(usedTouch?'or tap the screen, or use W A S D':'or W A S D on the keyboard (click the game first)'):'or the arrow keys / Enter on the keyboard'),vx+vw/2,y+28);
+    if(anyone)ctx.fillText(t('The level starts when both players have joined.'),vx+vw/2,y+52);
   }
   ctx.restore();
 }
@@ -1409,7 +1512,7 @@ try{partnerHintOff=localStorage.getItem('sw-partner-hint')==='off'}catch(e){}
 function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh){
   if(partnerHintOff||state!=='play'||levelT>10||(online()&&p.i!==myIdx))return;
   const a=clamp(levelT*3,0,1)*clamp(10-levelT,0,1);if(a<=0)return;
-  const solo=mode==='solo',t1=solo?'Your partner’s ball is this way':'Your partner is this way',t2=solo?'It’s broken: ride all the way to it':'Ride to them to finish the level',bt='Don’t show again';
+  const solo=mode==='solo',t1=t(solo?'Your partner’s ball is this way':'Your partner is this way'),t2=t(solo?'It’s broken: ride all the way to it':'Ride to them to finish the level'),bt=t('Don’t show again');
   ctx.save();ctx.globalAlpha=a;ctx.textBaseline='middle';
   ctx.font=FONT(700,16);const w1=ctx.measureText(t1).width;ctx.font=FONT(500,13);const w2=ctx.measureText(t2).width,wb=ctx.measureText(bt).width;
   const w=Math.max(w1,w2,wb+24)+28,h=104,right=ax>vx+vw/2;
@@ -1446,18 +1549,16 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
       ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-10);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore();
       drawPartnerHint(p,o,cx,cy,vx,vy,vw,vh);
     }
-  }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText('Partner not connected',narrow?vx+vw-16:rx,ry1)}
+  }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText(t('Partner not connected'),narrow?vx+vw-16:rx,ry1)}
   if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
     ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.8)';ctx.font=FONT(600,13);
-    ctx.fillText('Wind '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):'calm'),narrow?vx+vw-16:rx,ry2)}
+    ctx.fillText(t('Wind')+' '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):t('calm')),narrow?vx+vw-16:rx,ry2)}
   if(p.pop){ // light and small: fades in, drifts up a little, fades out
     const age=(p.pop.m??=p.pop.t)-p.pop.t;
     ctx.globalAlpha=0.8*clamp(p.pop.t*1.5,0,1)*clamp(age*6,0,1);ctx.textAlign='center';ctx.font=FONT(500,Math.round(clamp(vw/44,13,19)));
     ctx.fillStyle=p.pop.good?'rgb(190,255,215)':'rgb(255,190,190)';ctx.fillText(p.pop.text,vx+vw/2,vy+vh*0.24-age*10);ctx.globalAlpha=1}
   if(p.hintT>0&&!usedTouch&&state==='play'){ctx.globalAlpha=clamp(p.hintT/2,0,1);ctx.textAlign='center';ctx.font=FONT(500,14);
-    const lines=p.pad!=null?['RT gravity  ·  LT or A boost / glide','Ride toward your partner. Green landing marks keep your flow.']
-      :(p.i===0?['S gravity  ·  W boost / glide','Ride toward your partner. Green landing marks keep your flow.']
-               :['↓ gravity  ·  ↑ boost / glide','Ride toward your partner. Green landing marks keep your flow.']);
+    const lines=[t(p.pad!=null?'RT gravity  ·  LT or A boost / glide':p.i===0?'S gravity  ·  W boost / glide':'↓ gravity  ·  ↑ boost / glide'),t('Ride toward your partner. Green landing marks keep your flow.')];
     lines.forEach((l,i)=>{const w=ctx.measureText(l).width+24;ctx.fillStyle='rgba(6,8,16,.6)';roundRect(vx+vw/2-w/2,vy+vh-70+i*28,w,24,6);ctx.fill();ctx.fillStyle='#eef2ff';ctx.fillText(l,vx+vw/2,vy+vh-58+i*28)});
     ctx.globalAlpha=1}
 }
@@ -1466,8 +1567,8 @@ function drawTouchHint(vx,vy,vw,vh){
   const mid=vx+vw/2,BOOSTCOL=[111,242,224],GRAVCOL=[255,210,122];
   // while playing: two small reminders at the bottom (no glow on the held half)
   ctx.textBaseline='alphabetic';ctx.font=FONT(700,13);ctx.fillStyle='rgba(238,242,255,.4)';
-  ctx.textAlign='left';ctx.fillText('◀ BOOST',vx+16,vy+vh-18);
-  ctx.textAlign='right';ctx.fillText('GRAVITY ▶',vx+vw-16,vy+vh-18);
+  ctx.textAlign='left';ctx.fillText('◀ '+t('BOOST'),vx+16,vy+vh-18);
+  ctx.textAlign='right';ctx.fillText(t('GRAVITY')+' ▶',vx+vw-16,vy+vh-18);
   // at the start of a level: the screen split in two, left half boost, right half gravity.
   // stays while the level card is up, then fades out over the first seconds of play
   const show=state==='intro'?1:state==='play'?clamp(5-levelT,0,1):0;
@@ -1488,14 +1589,14 @@ function drawTouchHint(vx,vy,vw,vh){
     ctx.fillStyle=css(col);ctx.font=FONT(700,fs);ctx.fillText(head,cx,y0+12+fs*0.5);
     ctx.fillStyle='rgba(238,242,255,.9)';ctx.font=FONT(500,14);ctx.fillText(sub,cx,y0+bh-15);
   };
-  label(vx+vw/4,BOOSTCOL,'BOOST','Hold the left half','»');
-  label(vx+vw*0.75,GRAVCOL,'GRAVITY','Hold the right half','▼');
+  label(vx+vw/4,BOOSTCOL,t('BOOST'),t('Hold the left half'),'»');
+  label(vx+vw*0.75,GRAVCOL,t('GRAVITY'),t('Hold the right half'),'▼');
   ctx.restore();
 }
 function drawCenter(){ // a small line at the very top: the gate count on gate levels, and the signal online
   if(!inGame())return;
   const lv=L(),bits=[];
-  if(lv.need)bits.push([levelGathered>=lv.need?'#78ffaa':'#ffd27a','Gate '+Math.min(lv.need,levelGathered|0)+'/'+lv.need]);
+  if(lv.need)bits.push([levelGathered>=lv.need?'#78ffaa':'#ffd27a',t('Gate')+' '+Math.min(lv.need,levelGathered|0)+'/'+lv.need]);
   if(online()&&net.rtt!=null){const r=Math.round(net.rtt);bits.push([r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080','● '+r+' ms'])}
   if(!bits.length)return;
   ctx.font=FONT(600,12);ctx.textBaseline='middle';ctx.textAlign='left';ctx.globalAlpha=0.75;
@@ -1506,9 +1607,9 @@ function drawCenter(){ // a small line at the very top: the gate count on gate l
 function drawBanner(){
   if(!inGame())return;
   let title,lines,sub=null;
-  if(state==='intro'){const lv=L();title=lv.name;lines=[lv.desc];sub='Level '+(li+1)+(loopN()?'  ·  Loop '+(loopN()+1):'');
-    if(mode==='solo')lines.push('Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.');
-    lines.push(introGo&&online()?'Waiting for '+trunc(net.partnerName,16)+'…':usedTouch?'Tap to start':'Press any button to start')}
+  if(state==='intro'){const lv=L();title=t(lv.name);lines=[t(lv.desc)];sub=t('Level')+' '+(li+1)+(loopN()?'  ·  '+t('Loop')+' '+(loopN()+1):'');
+    if(mode==='solo')lines.push(t('Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.'));
+    lines.push(introGo&&online()?t('Waiting for {0}…',trunc(net.partnerName,16)):t(usedTouch?'Tap to start':'Press any button to start'))}
   else if(banner&&(!fusion||fusion.t>2.2)){title=banner.title;lines=banner.lines}
   else return;
   const rows=state==='win'&&winBoard&&winBoard.top.length?boardRows(winBoard):null;

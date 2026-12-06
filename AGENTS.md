@@ -11,7 +11,7 @@ Swellrider is a two-player gravity-surfing game: two riders start at opposite en
 | `tools/` | `check-syntax.mjs` (does the game script still parse?) and `debug-copy.mjs` (test pages, see "Testing"). |
 | `turn-worker/`, `check.html` | The old peer-to-peer setup (TURN credentials, WebRTC connection check). Not used by the game any more; kept for reference. |
 
-Inside `index.html` the script is split by `/* ---------- name ---------- */` comments: palettes + levels (`LEVELS`), players + game state, input (keyboard, touch, gamepads), pause / restart, physics (`update`, `simulate`, `postUpdate`), online (rooms, host/join, `netTick`), menus (`SCREENS`, `ACT`), landing preview, render, loop. Physics runs in fixed steps of 1/240 s.
+Inside `index.html` the script is split by `/* ---------- name ---------- */` comments: language (English / German texts), palettes + levels (`LEVELS`), players + game state, input (keyboard, touch, gamepads), pause / restart, physics (`update`, `simulate`, `postUpdate`), online (rooms, host/join, `netTick`), menus (`SCREENS`, `ACT`), landing preview, render, loop. Physics runs in fixed steps of 1/240 s.
 
 The game code is wrapped in one block `{ … }`, so none of its variables are globals: you can't reach them from the browser console. Use the debug copy (below).
 
@@ -73,4 +73,8 @@ Deploying changes a live service that real players use: only do it when the owne
 - Score pop-ups ("Flow ×3  +7", "Smooth  +4") are light: medium weight, slightly transparent, drifting up. Keep them understated.
 - Touch: left half of the screen boosts/glides, right half is gravity. The split overlay shows at the start of a level and fades out; no glow while holding during play.
 - Online: no join codes. Every open game is listed under the host's nickname; the host can set a password. Typed fields (nickname, password) take the keyboard even when a controller is connected.
+- English and German (`LANG`, `DE`, `t()` in the "language" section of the script). The game takes the first of the browser's languages it has: every German variant (de-CH, de-AT, de-DE, Swiss German `gsw`) is the same German; anything else falls back to English. `?lang=de` / `?lang=en` forces one for testing. German uses "du" and no "ß" (one text for Switzerland too).
+  - Write new visible text in English and wrap it in `t('…')` (placeholders `{0}`, `{1}`), then add the German to `DE`; a missing entry just shows English. HTML menu text is swapped by matching each text node's trimmed text against `DE`, so new HTML text only needs a `DE` entry.
+  - Level names stay English inside the game: they are the leaderboard keys. Only the displayed name goes through `t()`.
+  - Messages sent to the partner carry numbers, not sentences (e.g. the gate message), so each side shows its own language.
 - The claude.ai artifact copy of the game is older and is not kept in sync; work on this repo.
