@@ -62,7 +62,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
 
 <div id="s-title" class="screen"><div class="card">
   <h1 class="logo">SWELLRIDER</h1>
-  <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other before the clock runs out.</p>
+  <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
   <div class="list">
     <button class="btn primary" data-act="local">Local co-op<small>Two players on this screen, split top and bottom</small></button>
     <button class="btn" data-act="online">Online<small>Each player on their own device</small></button>
@@ -237,7 +237,7 @@ function makePlayer(i){return{i,joined:false,pad:null,x:0,y:0,vx:0,vy:0,r:14,gro
 const players=[makePlayer(0),makePlayer(1)];
 let mode='menu',myIdx=0,net=null;
 let fusion=null,flash=0,pauseBy='';
-let particles=[],paused=false,time=0,state='lobby',stateT=0,timeLeft=0,levelT=0,teamScore=0,levelGathered=0,prevSide=1,banner=null,gateMsgT=0;
+let particles=[],paused=false,time=0,state='lobby',stateT=0,levelT=0,introGo=false,startEdge=false,inputLock=false,teamScore=0,levelGathered=0,prevSide=1,banner=null,gateMsgT=0;
 const inGame=()=>state==='intro'||state==='play'||state==='win'||state==='fail';
 const viewH=()=>mode==='online'?H:H/2;
 const baseZ=()=>Math.min(viewH()/1000,W/1700);
@@ -254,8 +254,8 @@ function placePlayer(p){
 }
 function startLevel(i){
   li=i;CUR=L().ground;orbCache.clear();cloudCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;
-  levelGathered=0;levelT=0;timeLeft=Math.round(L().time*Math.pow(0.88,loopN()));
-  players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=7;
+  levelGathered=0;levelT=0;introGo=false;startEdge=false;
+  players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
 }
 function nextLevel(i){if(online())hostStart(i);else startLevel(i)}
@@ -283,6 +283,7 @@ addEventListener('keydown',e=>{
   if(m){handleMenuKey(e,m);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Period'].includes(e.code))e.preventDefault();
   if(!e.repeat){
+    if(state==='intro'&&inGame()&&e.code!=='Escape'&&e.code!=='KeyR')startEdge=true;
     if(e.code==='Escape')requestPause();
     if(e.code==='KeyR')requestRestart();
   }
@@ -297,6 +298,7 @@ function onTouch(e){e.preventDefault();usedTouch=true;
   if(e.type==='touchend'||e.type==='touchcancel'){for(const t of e.changedTouches)touches.delete(t.identifier)}
   else for(const t of e.changedTouches)touches.set(t.identifier,t.clientX)}
 for(const ev of ['touchstart','touchmove','touchend','touchcancel'])cv.addEventListener(ev,onTouch,{passive:false});
+cv.addEventListener('pointerdown',()=>{if(state==='intro'&&inGame()&&!menuOpen())startEdge=true});
 function touchState(){let l=false,r=false;for(const x of touches.values()){if(x<W/2)l=true;else r=true}return{l,r}}
 
 function getPads(){try{return navigator.getGamepads?navigator.getGamepads():[]}catch(e){return[]}}
@@ -318,7 +320,10 @@ function pollInput(){
       if(e.a)navActivate(m);if(e.b)navBack(m);if(e.m&&m.id==='pause')requestPause()}
     for(const p of players){p.inp.dive=0;p.inp.glide=false}
     return}
+  if(state==='intro'&&inGame())for(const i in padEdges){const e=padEdges[i];if(e.any&&!e.m&&!e.v)startEdge=true}
   if(mode==='local')pollLocal(pads);else if(mode==='online')pollOnline(pads);
+  if(inputLock){ // the press that started the level doesn't also boost or dive
+    if(players.some(p=>p.inp.glide||p.inp.dive>0.05))players.forEach(p=>{p.inp.glide=false;p.inp.dive=0});else inputLock=false}
 }
 function padRead(g){const b=n=>(g.buttons[n]&&g.buttons[n].value)||0;
   return{dive:b(7),glide:b(6)>.3||b(0)>.5||b(1)>.5}}
@@ -447,7 +452,8 @@ function landing(p,imp,s,nl){
 }
 function burst(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=spd*(0.3+Math.random()*0.7);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6+Math.random()*0.6,max:1.2,col})}if(particles.length>1000)particles.splice(0,particles.length-1000)}
 
-function winBanner(bonus){banner={title:'Together.',lines:['Time bonus +'+bonus,'Team score '+teamScore,'Next: '+LEVELS[(li+1)%LEVELS.length].name]}}
+function winBanner(t){banner={title:'Together.',lines:['Time '+fmtTime(t),'Next: '+LEVELS[(li+1)%LEVELS.length].name]}}
+function fmtTime(t){t=Math.max(0,t);const m=Math.floor(t/60),sec=t-m*60;return m+':'+sec.toFixed(1).padStart(4,'0')}
 function startFusion(mx,my){
   const a=players[0],b=players[1];
   fusion={x:mx,y:my,t:0,r0:Math.hypot(a.x-b.x,a.y-b.y)/2,a:[Math.atan2(a.y-my,a.x-mx),Math.atan2(b.y-my,b.x-mx)],merged:false,mt:0,rings:[]};
@@ -461,10 +467,10 @@ function checkMeet(){
   if(!(close||crossed))return;
   const need=L().need||0;
   if(levelGathered<need){if(gateMsgT<=0){const t='Gate closed: '+(levelGathered|0)+' / '+need;players.forEach(p=>p.pop={text:t,t:2.5,good:false});gateMsgT=3;if(online())send({k:'gate',t})}return}
-  const bonus=Math.ceil(timeLeft)*20;teamScore+=bonus;winBanner(bonus);
+  winBanner(levelT);
   const mx=(a.x+b.x)/2,my=Math.max((a.y+b.y)/2,ground(mx)+180);
   startFusion(mx,my);
-  if(online())send({k:'meet',x:Math.round(mx),y:Math.round(my),b:bonus,sc:teamScore});
+  if(online())send({k:'meet',x:Math.round(mx),y:Math.round(my),t:Math.round(levelT*10)/10,sc:teamScore});
 }
 function updateFusion(dt){
   const f=fusion;f.t+=dt;
@@ -486,11 +492,12 @@ function updateFusion(dt){
 
 function update(dt){
   const auth=isAuth();
-  if(state==='intro'){stateT-=dt;if(stateT<=0)state='play'}
-  else if(state==='play'){
-    timeLeft-=dt;levelT+=dt;gateMsgT-=dt;
-    if(timeLeft<=0){timeLeft=0;if(auth){state='fail';stateT=3.5;banner={title:'Out of time',lines:['Retrying '+L().name]};players.forEach(p=>rumble(p,.7,300))}}
-  }else if((state==='win'||state==='fail')&&auth){stateT-=dt;if(stateT<=0){banner=null;nextLevel(state==='win'?li+1:li)}}
+  if(state==='intro'){ // the level card stays up until the players start it
+    if(startEdge){startEdge=false;if(!introGo){introGo=true;inputLock=true;players.forEach(p=>{p.inp.glide=false;p.inp.dive=0})}}
+    if(introGo&&!online())state='play';
+    else if(introGo&&net&&net.role==='host'){const pr=partnerPeer();if(pr&&pr.presence&&pr.presence.go===net.ep)state='play'}
+  }
+  else if(state==='play'){levelT+=dt;gateMsgT-=dt}else if((state==='win'||state==='fail')&&auth){stateT-=dt;if(stateT<=0){banner=null;nextLevel(state==='win'?li+1:li)}}
 }
 let acc=0;
 function simulate(dt){
@@ -516,10 +523,6 @@ function postUpdate(dt){
       for(let i=0;i<n;i++)particles.push({x:p.x-dx*p.r,y:p.y-dy*p.r,vx:-dx*380+(Math.random()-.5)*160,vy:-dy*380+(Math.random()-.5)*160,life:.35,max:.35,col:BOOSTC});
     }
     if(p.emptyT>0)p.emptyT-=dt;
-    // closeness to partner: drives ball size and the visual pull toward them (no physics effect)
-    const o=players.find(q=>q!==p&&q.joined);
-    p.near=o?1-clamp(Math.hypot(o.x-p.x,o.y-p.y)/L().dist,0,1):0;
-    p.toward=o?Math.atan2(o.y-p.y,o.x-p.x):0;
     p.trail.push(p.x,p.y);p.trailB.push(p.gliding?(p.grounded?2:1):0);if(p.trail.length>70){p.trail.splice(0,2);p.trailB.splice(0,1)}
     // the camera works from smoothed values so quick bumps at speed don't pump the zoom or bob the background
     const c=p.cam,sp0=Math.hypot(p.vx,p.vy),alt0=Math.max(0,p.y-ground(p.x));
@@ -534,7 +537,7 @@ function postUpdate(dt){
       c.x+=(p.x+lead-c.x)*Math.min(1,dt*3.5);
       c.y+=(p.y-Math.min(alt,vh*0.3/c.z)*0.5-c.y)*Math.min(1,dt*4);
     }
-    if(p.hintT>0)p.hintT-=dt;
+    if(p.hintT>0&&state==='play')p.hintT-=dt;
     if(p.pop&&(p.pop.t-=dt)<=0)p.pop=null;
   }
   for(const q of particles){q.vy-=700*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=1-1.5*dt;q.vy*=1-1.5*dt;q.life-=dt}
@@ -724,7 +727,7 @@ function onEv(msg){
   if(d.k==='orb'&&typeof d.id==='string'&&/^-?\d{1,7}:\d$/.test(d.id)){
     if(!collected.has(d.id)){collected.add(d.id);if(net.role==='host'){const e=clamp(num(d.e),0,15);levelGathered+=e;teamScore+=e}}
   }else if(d.k==='meet'&&net.role==='guest'&&state==='play'){
-    teamScore=num(d.sc);winBanner(num(d.b));startFusion(num(d.x),num(d.y));
+    teamScore=num(d.sc);levelT=num(d.t)||levelT;winBanner(levelT);startFusion(num(d.x),num(d.y));
   }else if(d.k==='gate'&&typeof d.t==='string'){
     players[myIdx].pop={text:d.t.slice(0,40),t:2.5,good:false};
   }else if(d.k==='pause'&&net.role==='host'&&inGame()){
@@ -750,9 +753,8 @@ function followHost(g,at){
     if(net.pendingResume){applyResume(net.pendingResume);net.pendingResume=null}
   }
   if(g.st==='play'&&state==='intro')state='play';
-  if(g.st==='fail'&&state==='play'){state='fail';stateT=99;banner={title:'Out of time',lines:['Retrying '+L().name]};rumble(players[myIdx],.7,300)}
-  if(g.st==='win'&&!fusion&&state==='play'){const a=players[0],b=players[1],mx=(a.x+b.x)/2;teamScore=num(g.sc);winBanner(0);startFusion(mx,Math.max((a.y+b.y)/2,ground(mx)+180))}
-  if(state==='play'){const tl=num(g.tl)-(g.pz?0:(Date.now()-at)/1000);if(Math.abs(tl-timeLeft)>0.4)timeLeft=tl;levelT=num(g.lt)}
+  if(g.st==='win'&&!fusion&&state==='play'){const a=players[0],b=players[1],mx=(a.x+b.x)/2;teamScore=num(g.sc);winBanner(num(g.lt));startFusion(mx,Math.max((a.y+b.y)/2,ground(mx)+180))}
+  if(state==='play'){const lt=num(g.lt)+(g.pz?0:(Date.now()-at)/1000);if(Math.abs(lt-levelT)>0.4)levelT=lt}
   if(!fusion)teamScore=num(g.sc);
   levelGathered=num(g.lg);
   const pz=!!g.pz;if(pz!==paused&&inGame())setPaused(pz,typeof g.pzb==='string'?g.pzb:'');
@@ -772,8 +774,8 @@ function netTick(dt){
     if(net.waitT<=0)toReady();
   }
   const me=players[myIdx];
-  const pat={rd:net.rd?1:0,p:inGame()&&me.joined?{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),gr:me.grounded?1:0,gl:me.gliding?1:0,dv:Math.round(me.inp.dive*100)/100,e:Math.round(me.energy),c:me.combo}:null};
-  if(net.role==='host')pat.g={li,ep:net.ep,st:state,tl:Math.round(timeLeft*100)/100,lt:Math.round(levelT*100)/100,sc:teamScore,lg:levelGathered,pz:paused?1:0,pzb:pauseBy||''};
+  const pat={rd:net.rd?1:0,go:state==='intro'&&introGo?(net.role==='host'?net.ep:net.seenEp):null,p:inGame()&&me.joined?{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),gr:me.grounded?1:0,gl:me.gliding?1:0,dv:Math.round(me.inp.dive*100)/100,e:Math.round(me.energy),c:me.combo}:null};
+  if(net.role==='host')pat.g={li,ep:net.ep,st:state,lt:Math.round(levelT*100)/100,sc:teamScore,lg:levelGathered,pz:paused?1:0,pzb:pauseBy||''};
   gr.presence(pat).catch(()=>{});
   net.pingT-=dt;if(net.pingT<=0&&pr){net.pingT=2;send({k:'ping',t:performance.now(),to:pr.peer})}
   net.uiT-=dt;if(net.uiT<=0){net.uiT=0.3;if(!$('s-ready').hidden)renderReady()}
@@ -1007,8 +1009,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.strokeStyle=grad([255,250,230],(r.hot?0.8:0.45)*k);ctx.lineWidth=Math.max(1,w*0.3);path(0);ctx.stroke();
         if(r.hot){ctx.strokeStyle=grad([255,232,170],0.55*k);ctx.lineWidth=1;path(w*1.1);ctx.stroke();path(-w*1.1);ctx.stroke()}}
       ctx.restore()}
-    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5)*(1+0.35*(q.near||0));
-    const pull=!fusion&&inGame()&&players[1-q.i].joined,nr=q.near||0,pa=-(q.toward||0),wob=0.5+0.5*Math.sin(time*2.2+q.i*Math.PI);
+    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5);
     { // energy is shown as glow: bigger and brighter with more energy, gold while in use, gone when empty
       const ek=clamp(q.energy/E_MAX,0,1),ready=q.energy>=GLIDE_MIN||q.gliding;
       if(ready){
@@ -1034,21 +1035,12 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       if(q.emptyT>0){ctx.strokeStyle=css([255,120,120],q.emptyT*1.6);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*(1.9-q.emptyT),0,TAU);ctx.stroke()}
     }
     const dim=q.energy>=GLIDE_MIN||q.gliding?1:0.6;
-    if(pull){ // soft smear leaning toward the partner, stronger when closer
-      const oc=COLORS[1-q.i],len=R*(1.6+2.6*nr)*(0.88+0.12*wob),al=0.12+0.33*nr;
-      ctx.save();ctx.translate(sx,sy);ctx.rotate(pa);
-      const g3=ctx.createLinearGradient(0,0,len+R,0);
-      g3.addColorStop(0,css(col,al));g3.addColorStop(0.6,css(mix(col,oc,.5),al*0.5));g3.addColorStop(1,css(oc,0));
-      ctx.fillStyle=g3;ctx.beginPath();ctx.ellipse(len*0.5,0,len*0.5+R*0.5,R*(0.75+0.2*nr),0,0,TAU);ctx.fill();ctx.restore();
-    }
     if(q.gliding&&!q.grounded){
       ctx.save();ctx.translate(sx,sy);ctx.rotate(-Math.atan2(q.vy,q.vx));const u=R/14;
       ctx.fillStyle=css(col,dim);ctx.beginPath();ctx.moveTo(22*u,0);ctx.lineTo(-14*u,-20*u);ctx.lineTo(-6*u,0);ctx.lineTo(-14*u,20*u);ctx.closePath();ctx.fill();
       ctx.restore();
     }else{
-      const st=pull?(0.08+0.2*nr)*(0.8+0.2*wob):0;
-      ctx.save();ctx.translate(sx,sy);ctx.rotate(pa);ctx.scale(1+st,1-st*0.5);
-      ctx.fillStyle=css(col,dim);ctx.beginPath();ctx.arc(R*st*0.6,0,R,0,TAU);ctx.fill();ctx.restore();
+      ctx.fillStyle=css(col,dim);ctx.beginPath();ctx.arc(sx,sy,R,0,TAU);ctx.fill();
       ctx.fillStyle='rgba(255,255,255,'+(0.85*dim)+')';ctx.beginPath();ctx.arc(sx-R*0.3,sy-R*0.3,R*0.35,0,TAU);ctx.fill();
       if(q.inp.dive>0.05){ctx.strokeStyle=css(col,q.inp.dive);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*1.6,0,TAU);ctx.stroke()}
     }
@@ -1089,9 +1081,6 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
   const rx=vx+vw-16-rp,ry1=narrow?vy+(online()?132:84):vy+30,ry2=ry1+22;
   const o=players.find(q=>q!==p&&q.joined);
   if(o){
-    const d=Math.hypot(o.x-p.x,o.y-p.y)/10,label=online()?trunc(net.partnerName,16):'P'+(o.i+1);
-    ctx.textAlign='right';ctx.fillStyle=css(COLORS[o.i]);ctx.font=FONT(700,15);
-    ctx.fillText((o.x>p.x?'→ ':'← ')+label+'  '+(d>=1000?(d/1000).toFixed(1)+' km':(d|0)+' m'),narrow?vx+vw-16:rx,ry1);
     const ox=SX(o.x),oy=SY(o.y),m=28;
     if(ox<vx+m||ox>vx+vw-m||oy<vy+m||oy>vy+vh-m){
       const cx=clamp(ox,vx+m,vx+vw-m),cy=clamp(oy,vy+m+60,vy+vh-m),ang=Math.atan2(oy-cy,ox-cx);
@@ -1104,7 +1093,7 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
     ctx.fillText('Wind '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):'calm'),narrow?vx+vw-16:rx,ry2)}
   if(p.pop){ctx.globalAlpha=clamp(p.pop.t*1.5,0,1);ctx.textAlign='center';ctx.font=FONT(700,Math.round(clamp(vw/34,16,26)));
     ctx.fillStyle=p.pop.good?css([120,255,170]):css([255,140,140]);ctx.fillText(p.pop.text,vx+vw/2,vy+vh*0.24);ctx.globalAlpha=1}
-  if(p.hintT>0&&!usedTouch){ctx.globalAlpha=clamp(p.hintT/2,0,1);ctx.textAlign='center';ctx.font=FONT(500,14);
+  if(p.hintT>0&&!usedTouch&&state==='play'){ctx.globalAlpha=clamp(p.hintT/2,0,1);ctx.textAlign='center';ctx.font=FONT(500,14);
     const lines=p.pad!=null?['RT gravity  ·  LT or A boost / glide','Ride toward your partner. Green landing marks keep your flow.']
       :(p.i===0?['S gravity  ·  W boost / glide','Ride toward your partner. Green landing marks keep your flow.']
                :['↓ gravity  ·  ↑ boost / glide','Ride toward your partner. Green landing marks keep your flow.']);
@@ -1133,24 +1122,21 @@ function drawTouchHint(vx,vy,vw,vh){
   ctx.fillText(vw<520?'ground: boost · air: glide':'Hold the left half',vx+vw/4,y+fs*0.9);ctx.fillText('Hold the right half',vx+vw*0.75,y+fs*0.9);
   ctx.globalAlpha=1;
 }
-function fmt(t){t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function drawCenter(){
   if(!inGame())return;
   const on=online(),lv=L(),w=Math.min(W-24,on?440:560),x=(W-w)/2,h=32,y=on?80:Math.floor(H/2)-h/2;
   ctx.fillStyle='rgba(6,8,16,.88)';roundRect(x,y,w,h,10);ctx.fill();
   ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#eef2ff';ctx.font=FONT(700,15);
   ctx.fillText(trunc('L'+(li+1)+' · '+lv.name,w<380?18:40),x+14,y+16);
-  ctx.textAlign='right';ctx.font=FONT(700,18);ctx.fillStyle=timeLeft<10&&state==='play'?'#ff8080':'#eef2ff';
-  ctx.fillText(fmt(state==='intro'?Math.round(lv.time*Math.pow(0.88,loopN())):timeLeft),x+w-14,y+16);
-  ctx.font=FONT(600,13);
-  if(lv.need){ctx.fillStyle=levelGathered>=lv.need?'#78ffaa':'#ffd27a';ctx.fillText('Gate '+Math.min(lv.need,levelGathered|0)+'/'+lv.need,x+w-70,y+16)}
-  else if(on&&net.rtt!=null){const r=Math.round(net.rtt);ctx.fillStyle=r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080';ctx.fillText('● '+r+' ms',x+w-70,y+16)}
+  ctx.textAlign='right';ctx.font=FONT(600,13);let rx=x+w-14;
+  if(on&&net.rtt!=null){const r=Math.round(net.rtt);ctx.fillStyle=r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080';ctx.fillText('● '+r+' ms',rx,y+16);rx-=72}
+  if(lv.need){ctx.fillStyle=levelGathered>=lv.need?'#78ffaa':'#ffd27a';ctx.fillText('Gate '+Math.min(lv.need,levelGathered|0)+'/'+lv.need,rx,y+16)}
 }
 function drawBanner(){
   if(!inGame())return;
   let title,lines,sub=null;
-  if(state==='intro'){const lv=L();title=lv.name;lines=[lv.desc];sub='Level '+(li+1)+(loopN()?'  ·  Loop '+(loopN()+1)+' (less time)':'');
-    const n=Math.ceil(stateT-0.6);lines.push(n>3?'Get ready':n>0?String(n):'GO')}
+  if(state==='intro'){const lv=L();title=lv.name;lines=[lv.desc];sub='Level '+(li+1)+(loopN()?'  ·  Loop '+(loopN()+1):'');
+    lines.push(introGo&&online()?'Waiting for '+trunc(net.partnerName,16)+'…':usedTouch?'Tap to start':'Press any button to start')}
   else if(banner&&(!fusion||fusion.t>2.2)){title=banner.title;lines=banner.lines}
   else return;
   ctx.font=FONT(500,15);const maxW=Math.min(W-32,620)-40,wrapped=[];

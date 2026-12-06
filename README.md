@@ -1,6 +1,6 @@
 # Swellrider
 
-A two-player gravity-surfing game. You start at opposite ends of a long alien world and have to find each other before the clock runs out.
+A two-player gravity-surfing game. You start at opposite ends of a long alien world and have to find each other. There is no time limit; the end of each level shows how long you took.
 
 **Play:** https://jeremias-nater.github.io/swellrider/
 
