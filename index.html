@@ -553,7 +553,9 @@ let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=
 const nameCache=new Map();
 const APP_ID='swellrider-jn-p2p-1',TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm';
 // where to ask for TURN relay details (see turn-worker/). Empty: direct connections only.
-const TURN_URL='';
+const TURN_URL='https://swellrider-turn.jeremias-nater.workers.dev/';
+// matchmaking relays that were tested to work (Dec 2026); all are used at once, so one working relay is enough
+const RELAYS=['wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://relay.nostr.net','wss://yabu.me/v2','wss://nostr.data.haus','wss://nostr.sathoarder.com','wss://relay.mostro.network'];
 let iceCache=null;
 async function getIce(){ // when two networks block a direct link, a TURN relay carries the game data instead
   if(!TURN_URL)return [];
@@ -570,7 +572,7 @@ async function getCap(n){
   try{return (window.claude&&window.claude.use)?(await window.claude.use(n))??null:null}catch(e){return null}
 }
 function p2pRoom(T,id,ice){
-  const room=T.joinRoom(ice&&ice.length?{appId:APP_ID,turnConfig:ice}:{appId:APP_ID},id),others=new Map(),pl=new Set(),evl=new Map();
+  const room=T.joinRoom({appId:APP_ID,relayUrls:RELAYS,relayRedundancy:RELAYS.length,...(ice&&ice.length?{turnConfig:ice}:{})},id),others=new Map(),pl=new Set(),evl=new Map();
   let mine={},snap=null,pend=false,last=0;
   const base=(pid,me)=>({peer:pid,by:null,isMe:me,sameTab:me,kind:'viewer',guest:false});
   const build=()=>{const a=[{...base(T.selfId,true),presence:mine,updatedAt:Date.now()}];

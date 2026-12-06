@@ -61,7 +61,8 @@ const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firef
 $('dev').textContent=dev+' · '+br;
 const R={dev,br,v4:'?',v6:'?',sig:'?',turn:'?',peers:[],intro:0,att:[]};
 // keep in step with TURN_URL in index.html
-const TURN_URL='';
+const TURN_URL='https://swellrider-turn.jeremias-nater.workers.dev/';
+const RELAYS=['wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://relay.nostr.net','wss://yabu.me/v2','wss://nostr.data.haus','wss://nostr.sathoarder.com','wss://relay.mostro.network']; // same as index.html
 async function getIce(){
   if(!TURN_URL){set('turn','not set up yet');R.turn='none';return []}
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
@@ -125,7 +126,7 @@ async function peerCheck(){
   let T;
   try{T=await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm')}catch(e){set('sig','could not load','bad');R.sig='load-failed';summary();return}
   const ice=await getIce();summary();
-  const room=T.joinRoom({appId:'swellrider-jn-check-1',rtcPolyfill:WatchedPC,...(ice.length?{turnConfig:ice}:{})},'check');
+  const room=T.joinRoom({appId:'swellrider-jn-check-1',relayUrls:RELAYS,relayRedundancy:RELAYS.length,rtcPolyfill:WatchedPC,...(ice.length?{turnConfig:ice}:{})},'check');
   set('sig','connecting…');
   const relays=()=>{const m=T.getRelaySockets?T.getRelaySockets():{};const ws=Object.values(m);const open=ws.filter(w=>w&&w.readyState===1).length;
     set('sig',open+' of '+ws.length+' reachable',open?'ok':'bad');R.sig=open+'/'+ws.length;summary()};
