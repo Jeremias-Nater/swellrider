@@ -65,7 +65,8 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
   <h1 class="logo">SWELLRIDER</h1>
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
   <div class="list">
-    <button class="btn primary" data-act="local">Local co-op<small>Two players on this screen, split top and bottom</small></button>
+    <button class="btn primary" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
+    <button class="btn" data-act="local">Local co-op<small>Two players on this screen, split top and bottom</small></button>
     <button class="btn" data-act="online">Online<small>Each player on their own device</small></button>
     <button class="btn" data-act="board">Leaderboard<small>The fastest pairs on every level</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
@@ -210,6 +211,9 @@ const BIO=[
 ].map(b=>{const o={};for(const k of KEYS)o[k]=hex(b[k]);return o});
 const wave=(x,L,A,ph=0)=>A*Math.sin(x*TAU/L+ph);
 const gauss=(x,c,w,h)=>h*Math.exp(-(((x-c)/w)**2));
+// Sky Orchard: every 15000 units a pair of short, steep ramps that throw you into the air, with easy rolling
+// ground in between. Taller or wider ramps stop a rider dead (tested with a simple bot: 550 high already fails)
+const ramps=x=>{const u=x-Math.round(x/15000)*15000;return gauss(u,-1300,700,500)+gauss(u,1300,700,500)};
 const LEVELS=[
  {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
@@ -223,6 +227,9 @@ const LEVELS=[
   peaks:[[-6000,2400,1150],[6000,2400,1150]],ground:x=>wave(x,1900,160)+gauss(x,-6000,2400,1150)+gauss(x,6000,2400,1150)},
  {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
+ {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,
+  orbs:5,orbLow:300,orbHigh:1500,bigChance:0.45,
+  ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
  {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,
@@ -244,7 +251,7 @@ function orbsIn(c){
   if(orbCache.size>600)orbCache.clear();
   const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
   const lim=lv.dist/2+3000,n=lv.orbs||3,hi=lv.orbHigh||1300;
-  for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<0.08,y=ground(x)+110+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+i,x,y,big,rad:big?18:10,ph:r()*6.28})}
+  for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance||0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+i,x,y,big,rad:big?18:10,ph:r()*6.28})}
   orbCache.set(c,a);return a;
 }
 function cloudsIn(c){
@@ -265,7 +272,8 @@ let mode='menu',myIdx=0,net=null;
 let fusion=null,flash=0,pauseBy='';
 let particles=[],paused=false,time=0,state='lobby',stateT=0,levelT=0,introGo=false,startEdge=false,inputLock=false,teamScore=0,levelGathered=0,prevSide=1,banner=null,gateMsgT=0;
 const inGame=()=>state==='intro'||state==='play'||state==='win'||state==='fail';
-const viewH=()=>mode==='online'?H:H/2;
+const viewH=()=>mode==='online'||mode==='solo'?H:H/2;
+const isBroken=p=>mode==='solo'&&p.i===1; // single player: the partner's ball doesn't move
 const VIEW_W=1700; // world units across the screen at rest, on every device
 const baseZ=()=>W/VIEW_W;
 const online=()=>mode==='online'&&!!net;
@@ -276,7 +284,7 @@ const startSide=i=>((i+li)%2===0?-1:1);
 function placePlayer(p){
   const lv=L(),d=lv.dist/2,s=startSide(p.i);
   p.x=s*d;p.y=ground(p.x)+p.r*1.5;p.vx=-s*250;p.vy=0;p.face=-s;
-  p.energy=lv.startEnergy??30;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
+  p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
 }
 function startLevel(i){
@@ -351,7 +359,7 @@ function pollInput(){
     for(const p of players){p.inp.dive=0;p.inp.glide=false}
     return}
   if(state==='intro'&&inGame())for(const i in padEdges){const e=padEdges[i];if(e.any&&!e.m&&!e.v)startEdge=true}
-  if(mode==='local')pollLocal(pads);else if(mode==='online')pollOnline(pads);
+  if(mode==='local')pollLocal(pads);else if(mode==='online'||mode==='solo')pollOnline(pads);
   if(inputLock){ // the press that started the level doesn't also boost or dive
     if(players.some(p=>p.inp.glide||p.inp.dive>0.05))players.forEach(p=>{p.inp.glide=false;p.inp.dive=0});else inputLock=false}
 }
@@ -385,6 +393,31 @@ function pollOnline(pads){
     const e=padEdges[g.index]||{};if(e.m)requestPause();if(e.v)requestRestart()}
   const t=touchState();if(t.l)glide=true;if(t.r)dive=1;
   me.inp.dive=dive;me.inp.glide=glide;
+}
+// Each player has a small floating light in the partner's colour. It mostly hovers on the side toward the
+// partner, but wanders: sometimes it scouts far ahead, sometimes it falls behind and then dashes back.
+const hasAlly=p=>p.joined&&inGame()&&!fusion&&(mode==='local'||p.i===myIdx)&&!isBroken(p);
+function updateAlly(p,dt){
+  const o=players[1-p.i];let a=p.ally;
+  if(!a||Math.hypot(a.x-p.x,a.y-p.y)>2500)a=p.ally={x:p.x,y:p.y+70,vx:p.vx,vy:p.vy,mode:'orbit',t:1.5,ph:Math.random()*20,trail:[]};
+  let dx=(o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x,dy=(o.joined?o.y:p.y)-p.y;const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+  if((a.t-=dt)<=0){const r=Math.random();
+    if(a.mode==='lag'){a.mode='catch';a.t=0.6}
+    else if(r<0.3){a.mode='scout';a.t=1.2+Math.random()*1.6}
+    else if(r<0.5){a.mode='lag';a.t=0.7+Math.random()*0.8}
+    else{a.mode='orbit';a.t=1.5+Math.random()*2.5}}
+  const ph=a.ph+time,sp=Math.hypot(p.vx,p.vy),mx=sp>60?p.vx/sp:dx,my=sp>60?p.vy/sp:dy;
+  let tx,ty,k,keep=1;
+  if(a.mode==='scout'){tx=p.x+dx*360;ty=p.y+dy*360+90+Math.sin(ph*3)*50;k=7}            // ahead, toward the partner
+  else if(a.mode==='lag'){tx=p.x-mx*140;ty=p.y-my*140+80;k=2.5;keep=0.55}               // drifts behind, more at speed
+  else if(a.mode==='catch'){tx=p.x+dx*110;ty=p.y+85;k=45}                                // and zips back
+  else{tx=p.x+dx*95+Math.cos(ph*1.7)*55;ty=p.y+80+dy*60+Math.sin(ph*2.3)*45;k=16}       // hovering on the partner's side
+  const c=2*Math.sqrt(k)*0.7;
+  a.vx+=((tx-a.x)*k-(a.vx-p.vx*keep)*c+Math.sin(ph*7.1)*260)*dt;
+  a.vy+=((ty-a.y)*k-(a.vy-p.vy*keep)*c+Math.cos(ph*6.3)*260)*dt;
+  a.x+=a.vx*dt;a.y+=a.vy*dt;
+  const ex=a.x-p.x,ey=a.y-p.y,e=Math.hypot(ex,ey);if(e>900){a.x=p.x+ex/e*900;a.y=p.y+ey/e*900}
+  a.trail.push(a.x,a.y);if(a.trail.length>28)a.trail.splice(0,2);
 }
 function rumble(p,strength,ms){
   if(p.pad==null||(online()&&p.i!==myIdx))return;
@@ -474,10 +507,10 @@ function landing(p,imp,s,nl){
   if(downhill&&ratio<0.42){
     p.combo=Math.min(p.combo+1,8);
     const gain=Math.round(2+1.5*p.combo);p.energy=Math.min(E_MAX,p.energy+gain);
-    p.pop={text:(p.combo>1?'FLOW ×'+p.combo:'SMOOTH')+'  +'+gain,t:1.3,good:true};
+    p.pop={text:(p.combo>1?'Flow ×'+p.combo:'Smooth')+'  +'+gain,t:1.3,good:true};
     rumble(p,0.15+p.combo*0.04,60);return true;
   }
-  if(ratio>0.6||(!downhill&&ratio>0.3)){if(p.combo>1)p.pop={text:'CHAIN BROKEN',t:1,good:false};p.combo=0}
+  if(ratio>0.6||(!downhill&&ratio>0.3)){if(p.combo>1)p.pop={text:'Chain broken',t:1,good:false};p.combo=0}
   return false;
 }
 // sparks thrown upward in a fan, like dirt off a hard landing; size is in world units
@@ -590,7 +623,7 @@ function simulate(dt){
   if(state==='intro'||state==='win'||!inGame()&&state!=='lobby')return;
   acc+=dt;
   while(acc>=STEP){
-    for(const p of players)if(p.joined&&(!online()||p.i===myIdx))step(p,STEP);
+    for(const p of players)if(p.joined&&(!online()||p.i===myIdx)&&!isBroken(p))step(p,STEP);
     if(state==='play'&&isAuth()&&players.every(p=>p.joined))checkMeet();
     acc-=STEP;
   }
@@ -614,6 +647,9 @@ function postUpdate(dt){
       for(let i=0;i<n;i++)particles.push({x:p.x-dx*p.r,y:p.y-dy*p.r,vx:-dx*380+(Math.random()-.5)*160,vy:-dy*380+(Math.random()-.5)*160,life:.35,max:.35,col:BOOSTC});
     }
     if(p.emptyT>0)p.emptyT-=dt;
+    if(isBroken(p)&&inGame()&&Math.random()<dt*2.2)for(let i=0;i<5;i++)
+      particles.push({x:p.x+(Math.random()-.5)*14,y:p.y+p.r*0.4,vx:(Math.random()-.5)*300,vy:150+Math.random()*300,life:.45,max:.45,col:[255,214,140],sz:3});
+    if(hasAlly(p))updateAlly(p,dt);
     p.trail.push(p.x,p.y);p.trailB.push(p.gliding?(p.grounded?2:1):0);if(p.trail.length>70){p.trail.splice(0,2);p.trailB.splice(0,1)}
     // the camera works from smoothed values so quick bumps at speed don't pump the zoom or bob the background
     const c=p.cam,sp0=Math.hypot(p.vx,p.vy),alt0=Math.max(0,p.y-ground(p.x));
@@ -1015,6 +1051,8 @@ document.addEventListener('click',e=>{
 });
 const ACT={
   local(){resetAll();mode='local';state='lobby';showScreen(null)},
+  // single player: the other ball is "broken" and waits at its start, so you ride the whole way alone
+  solo(){resetAll();mode='solo';myIdx=0;showScreen(null);join(players[0]);join(players[1])},
   online(){showScreen('s-online');startP2P();checkUpdate()},
   reload(){location.reload()},
   host(){showHostSetup()},
@@ -1189,9 +1227,14 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.strokeStyle=grad([255,250,230],(r.hot?0.8:0.45)*k);ctx.lineWidth=Math.max(1,w*0.3);path(0);ctx.stroke();
         if(r.hot){ctx.strokeStyle=grad([255,232,170],0.55*k);ctx.lineWidth=1;path(w*1.1);ctx.stroke();path(-w*1.1);ctx.stroke()}}
       ctx.restore()}
-    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5);
+    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5),broken=isBroken(q);
+    if(broken)ctx.globalAlpha=Math.sin(time*31)+Math.sin(time*13.7)>1.3?0.35:0.95;
     { // energy is shown as glow: bigger and brighter with more energy, gold while in use, gone when empty
       const ek=clamp(q.energy/E_MAX,0,1),ready=q.energy>=GLIDE_MIN||q.gliding;
+      if(broken){ // a weak, sputtering light so the broken ball can still be spotted
+        const h=Math.max(R,10)*3.2,gg=ctx.createRadialGradient(sx,sy,R*0.5,sx,sy,h);
+        gg.addColorStop(0,css(col,0.4));gg.addColorStop(1,css(col,0));
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,h,0,TAU);ctx.fill();ctx.restore()}
       if(ready){
         // a calm light: a hot white centre and a soft halo that breathes slowly.
         // both brighten with energy; gold and a touch livelier while boosting or gliding
@@ -1215,7 +1258,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.restore()}
       if(q.emptyT>0){ctx.strokeStyle=css([255,120,120],q.emptyT*1.6);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*(1.9-q.emptyT),0,TAU);ctx.stroke()}
     }
-    const dim=q.energy>=GLIDE_MIN||q.gliding?1:0.45,bc=dim<1?mix(col,[70,74,92],0.5):col; // out of energy: a darker ball
+    const dim=q.energy>=GLIDE_MIN||q.gliding?1:0.45,bc=broken?mix(col,[80,82,96],0.7):dim<1?mix(col,[70,74,92],0.5):col; // out of energy: a darker ball
     if(q.gliding&&!q.grounded){
       ctx.save();ctx.translate(sx,sy);ctx.rotate(-Math.atan2(q.vy,q.vx));const u=R/14;
       ctx.fillStyle=css(bc);ctx.beginPath();ctx.moveTo(22*u,0);ctx.lineTo(-14*u,-20*u);ctx.lineTo(-6*u,0);ctx.lineTo(-14*u,20*u);ctx.closePath();ctx.fill();
@@ -1223,10 +1266,21 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     }else{
       ctx.fillStyle=css(bc);ctx.beginPath();ctx.arc(sx,sy,R,0,TAU);ctx.fill();
       ctx.fillStyle='rgba(255,255,255,'+(0.85*dim)+')';ctx.beginPath();ctx.arc(sx-R*0.3,sy-R*0.3,R*0.35,0,TAU);ctx.fill();
+      if(broken){ctx.strokeStyle='rgba(18,20,30,.9)';ctx.lineWidth=Math.max(1.5,R*0.16);ctx.lineJoin='round'; // a crack across the broken ball
+        ctx.beginPath();ctx.moveTo(sx-R*0.75,sy-R*0.55);ctx.lineTo(sx-R*0.1,sy-R*0.1);ctx.lineTo(sx-R*0.35,sy+R*0.3);ctx.lineTo(sx+R*0.55,sy+R*0.75);ctx.stroke()}
       if(q.inp.dive>0.05){ctx.strokeStyle=css(col,q.inp.dive);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*1.6,0,TAU);ctx.stroke()}
     }
+    ctx.globalAlpha=1;
   }
 
+  for(const q of players){const a=q.ally;if(!a||!hasAlly(q))continue; // the allies
+    const col=COLORS[1-q.i],sx=SX(a.x),sy=SY(a.y),n=a.trail.length;
+    for(let i=0;i+1<n;i+=2){const k=i/n;ctx.fillStyle=css(col,0.4*k);ctx.beginPath();ctx.arc(SX(a.trail[i]),SY(a.trail[i+1]),0.8+2.2*k,0,TAU);ctx.fill()}
+    const pul=1+0.22*Math.sin(time*9+a.ph)+0.1*Math.sin(time*23+a.ph),rg=13*pul;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    const g=ctx.createRadialGradient(sx,sy,0,sx,sy,rg);g.addColorStop(0,css(mix(col,[255,255,255],0.65),0.95));g.addColorStop(0.35,css(col,0.55));g.addColorStop(1,css(col,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,rg,0,TAU);ctx.fill();ctx.restore();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(sx,sy,2.2,0,TAU);ctx.fill()}
   if(fusion){const f=fusion,cx=SX(f.x),cy=SY(f.y);
     if(!f.merged){
       const a=players[0],b=players[1],k=clamp(f.t/1.4,0,1);
@@ -1260,7 +1314,7 @@ try{partnerHintOff=localStorage.getItem('sw-partner-hint')==='off'}catch(e){}
 function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh){
   if(partnerHintOff||state!=='play'||levelT>10||(online()&&p.i!==myIdx))return;
   const a=clamp(levelT*3,0,1)*clamp(10-levelT,0,1);if(a<=0)return;
-  const t1='Your partner is this way',t2='Ride to them to finish the level',bt='Don’t show again';
+  const solo=mode==='solo',t1=solo?'Your partner’s ball is this way':'Your partner is this way',t2=solo?'It’s broken: ride all the way to it':'Ride to them to finish the level',bt='Don’t show again';
   ctx.save();ctx.globalAlpha=a;ctx.textBaseline='middle';
   ctx.font=FONT(700,16);const w1=ctx.measureText(t1).width;ctx.font=FONT(500,13);const w2=ctx.measureText(t2).width,wb=ctx.measureText(bt).width;
   const w=Math.max(w1,w2,wb+24)+28,h=104,right=ax>vx+vw/2;
@@ -1301,8 +1355,10 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
   if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
     ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.8)';ctx.font=FONT(600,13);
     ctx.fillText('Wind '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):'calm'),narrow?vx+vw-16:rx,ry2)}
-  if(p.pop){ctx.globalAlpha=clamp(p.pop.t*1.5,0,1);ctx.textAlign='center';ctx.font=FONT(700,Math.round(clamp(vw/34,16,26)));
-    ctx.fillStyle=p.pop.good?css([120,255,170]):css([255,140,140]);ctx.fillText(p.pop.text,vx+vw/2,vy+vh*0.24);ctx.globalAlpha=1}
+  if(p.pop){ // light and small: fades in, drifts up a little, fades out
+    const age=(p.pop.m??=p.pop.t)-p.pop.t;
+    ctx.globalAlpha=0.8*clamp(p.pop.t*1.5,0,1)*clamp(age*6,0,1);ctx.textAlign='center';ctx.font=FONT(500,Math.round(clamp(vw/44,13,19)));
+    ctx.fillStyle=p.pop.good?'rgb(190,255,215)':'rgb(255,190,190)';ctx.fillText(p.pop.text,vx+vw/2,vy+vh*0.24-age*10);ctx.globalAlpha=1}
   if(p.hintT>0&&!usedTouch&&state==='play'){ctx.globalAlpha=clamp(p.hintT/2,0,1);ctx.textAlign='center';ctx.font=FONT(500,14);
     const lines=p.pad!=null?['RT gravity  ·  LT or A boost / glide','Ride toward your partner. Green landing marks keep your flow.']
       :(p.i===0?['S gravity  ·  W boost / glide','Ride toward your partner. Green landing marks keep your flow.']
@@ -1356,6 +1412,7 @@ function drawBanner(){
   if(!inGame())return;
   let title,lines,sub=null;
   if(state==='intro'){const lv=L();title=lv.name;lines=[lv.desc];sub='Level '+(li+1)+(loopN()?'  ·  Loop '+(loopN()+1):'');
+    if(mode==='solo')lines.push('Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.');
     lines.push(introGo&&online()?'Waiting for '+trunc(net.partnerName,16)+'…':usedTouch?'Tap to start':'Press any button to start')}
   else if(banner&&(!fusion||fusion.t>2.2)){title=banner.title;lines=banner.lines}
   else return;
@@ -1380,7 +1437,7 @@ function drawBanner(){
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   hintBtns=[];
-  if(mode==='online'){drawView(players[myIdx],0,0,W,H,{rp:60});drawTouchHint(0,0,W,H)}
+  if(mode==='online'||mode==='solo'){drawView(players[myIdx],0,0,W,H,{rp:60});drawTouchHint(0,0,W,H)}
   else if(mode==='local'){
     const h=Math.floor(H/2);
     drawView(players[0],0,0,W,h,{rp:60});drawView(players[1],0,h,W,H-h);
