@@ -42,6 +42,13 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .btn[disabled]{opacity:.4;cursor:default}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .row .btn{text-align:center;justify-items:center}.row .btn.primary{grid-column:1/-1}
+.who{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.who b{color:var(--fg);font-weight:600;font-size:16px}
+#name-go{text-align:center;justify-items:center}
+.btn.chip{width:auto;min-height:34px;padding:6px 14px;border-radius:999px;font-size:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:rgba(0,0,0,.22)}
+.seg .btn{min-height:40px;padding:6px 10px;text-align:center;justify-items:center;border-color:transparent;background:transparent;border-radius:12px;font-size:15px}
+.seg .btn.on{background:rgba(111,242,224,.15);border-color:rgba(111,242,224,.38);color:#c4faf1}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .boardnav{display:grid;grid-template-columns:50px 1fr 50px;gap:10px;align-items:center}
 .boardnav .btn{padding:0;width:50px;height:50px;min-height:0;border-radius:50%;display:grid;place-items:center}
@@ -74,14 +81,25 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 </style></head><body>
 <canvas id="c"></canvas>
 
-<div id="s-title" class="screen"><div class="card">
+<div id="s-name" class="screen" hidden><div class="card">
+  <h1 class="logo">SWELLRIDER</h1>
+  <label class="field">Your name<input id="name-in" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="go" data-enter="namego" placeholder="Type your name"></label>
+  <p>It shows on the leaderboard and to your partner online.</p>
+  <div class="list">
+    <button class="btn primary" id="name-go" data-act="namego" disabled>Continue</button>
+    <button class="btn" id="name-back" data-act="back" data-to="s-title" data-back hidden>Back</button>
+  </div>
+</div></div>
+
+<div id="s-title" class="screen" hidden><div class="card">
   <h1 class="logo">SWELLRIDER</h1>
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
+  <div class="who">Riding as <b id="me-name"></b><button class="btn chip" data-act="rename">Change</button></div>
   <div class="list">
     <button class="btn primary" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
-    <button class="btn" data-act="local">Local co-op<small>Two players on this screen, split top and bottom</small></button>
+    <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
     <button class="btn" data-act="online">Online<small>Each player on their own device</small></button>
-    <button class="btn" data-act="board">Leaderboard<small>The fastest pairs on every level</small></button>
+    <button class="btn" data-act="board">Leaderboard<small>The fastest times on every level</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
@@ -91,7 +109,6 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <div id="s-online" class="screen" hidden><div class="card">
   <h2>Online</h2>
   <p>One player hosts, the other opens this same link and joins.</p>
-  <label class="field" id="nick-wrap" hidden>Your name, as your partner sees it<input id="nick" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
   <div class="list">
     <button class="btn primary" data-act="host" data-net>Host a game<small>Open a game and wait for your partner</small></button>
     <button class="btn" data-act="join" data-net>Join a game<small>Pick an open game from the list</small></button>
@@ -103,6 +120,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 
 <div id="s-board" class="screen" hidden><div class="card">
   <h2>Leaderboard</h2>
+  <div class="seg" id="board-seg"><button class="btn" data-act="boardpairs">Pairs</button><button class="btn" data-act="boardsolo">Single player</button></div>
   <div class="boardnav">
     <button class="btn" data-act="boardprev" data-skip aria-label="Previous level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <b id="board-level"></b>
@@ -204,6 +222,8 @@ document.addEventListener('fullscreenchange',fsLabels);fsLabels();
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
+// local co-op needs a big screen and a keyboard or controllers: desktop only (a mouse or touchpad as the main pointer, not a phone or tablet)
+const IS_DESKTOP=(()=>{try{return matchMedia('(pointer: fine)').matches&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}catch(e){return true}})();
 addEventListener('resize',resize);resize();
 
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,n)=>((a%n)+n)%n,num=v=>Number.isFinite(v)?v:0;
@@ -270,7 +290,7 @@ function orbsIn(c){
 // feather clouds: drifting clouds of light motes high in the sky. flying through one makes motes stick to the ball:
 // natural gravity gets weaker for a while, and holding gravity gets a bit stronger to make up for it.
 // most sit 800-1300 above the local hilltops (a big jump with energy), about one in six lower down
-const CM=6000,FEATHER_LIGHT=0.45,FEATHER_DIVE=0.5,FEATHER_TIME=9,MOTEC=[226,214,255],featherCache=new Map();
+const CM=6000,FEATHER_LIGHT=0.45,FEATHER_DIVE=0.5,FEATHER_PUSH=300,FEATHER_TIME=9,MOTEC=[226,214,255],featherCache=new Map();
 function feathersIn(c){
   let a=featherCache.get(c);if(a)return a;
   if(featherCache.size>200)featherCache.clear();
@@ -304,7 +324,7 @@ let particles=[],paused=false,time=0,state='lobby',stateT=0,levelT=0,introGo=fal
 const inGame=()=>state==='intro'||state==='play'||state==='win'||state==='fail';
 const viewH=()=>mode==='online'||mode==='solo'?H:H/2;
 const isBroken=p=>mode==='solo'&&p.i===1; // single player: the partner's ball doesn't move
-const VIEW_W=1700; // world units across the screen at rest, on every device
+const VIEW_W=2100; // world units across the screen at rest, on every device
 const baseZ=()=>W/VIEW_W;
 const online=()=>mode==='online'&&!!net;
 const isAuth=()=>!online()||net.role==='host';
@@ -494,6 +514,7 @@ function step(p,dt){
   if(act){p.energy=Math.max(0,p.energy-GLIDE_DRAIN*dt);if(!p.grounded)g=Gl*GLIDE_G*nat}
   p.vy-=g*dt;
   p.vx+=wind*dt;
+  if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*clamp(1-Math.abs(p.vx)/BOOST_CAP,0,1)*dt; // the motes also tow you forward
   if(act){
     const spd=Math.hypot(p.vx,p.vy),k=clamp(1-spd/BOOST_CAP,0,1);
     if(p.grounded){let dx=p.face,dy=0;if(spd>60){dx=p.vx/spd;dy=p.vy/spd}p.vx+=dx*BOOST_ACC*k*dt;p.vy+=dy*BOOST_ACC*k*dt}
@@ -568,10 +589,13 @@ function winBanner(t){
       if(L().name===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b};
       send({k:'board',lv:level,top:j.top,rank:j.rank,best:j.best});
     }).catch(()=>{});
+  }else if(mode==='solo'){
+    const a=myName;
+    boardPost(level+' solo',a,a,t).then(j=>{if(j&&Array.isArray(j.top)&&L().name===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b:a,solo:true}}).catch(()=>{});
   }else if(!online())boardGet(level).then(j=>{if(j&&Array.isArray(j.top)&&L().name===level&&state==='win')winBoard={top:j.top}}).catch(()=>{});
 }
 // ---------- leaderboard (stored by the server, see hub-worker/) ----------
-let winBoard=null,boardDone=null,boardLevel=0,boardReq=0;
+let winBoard=null,boardDone=null,boardLevel=0,boardReq=0,boardSolo=false;
 const boardURL=()=>HUB_URL.replace(/^ws/,'http')+'/board';
 const pairKey=(a,b)=>[a,b].map(x=>String(x).toLowerCase()).sort().join('\n');
 const cleanBoard=top=>(Array.isArray(top)?top:[]).slice(0,10).map(e=>({a:cleanName(e&&e.a)||'?',b:cleanName(e&&e.b)||'?',t:num(e&&e.t)}));
@@ -586,8 +610,8 @@ async function boardPost(level,a,b,t){
 }
 function boardRows(b){ // the top 5, and the pair's own place below them if it isn't in there
   const mine=b.a!=null?pairKey(b.a,b.b):null;
-  const rows=b.top.slice(0,5).map((e,i)=>({rank:i+1,a:e.a,b:e.b,t:e.t,me:mine!==null&&pairKey(e.a,e.b)===mine}));
-  if(mine&&b.rank>5&&!rows.some(r=>r.me))rows.push({rank:b.rank,a:b.a,b:b.b,t:b.best,me:true});
+  const rows=b.top.slice(0,5).map((e,i)=>({rank:i+1,a:e.a,b:e.b,t:e.t,solo:!!b.solo,me:mine!==null&&pairKey(e.a,e.b)===mine}));
+  if(mine&&b.rank>5&&!rows.some(r=>r.me))rows.push({rank:b.rank,a:b.a,b:b.b,t:b.best,solo:!!b.solo,me:true});
   return rows;
 }
 function boardStep(d){boardLevel=(boardLevel+d+LEVELS.length)%LEVELS.length;showBoard()}
@@ -595,15 +619,16 @@ function showBoard(){
   const lv=LEVELS[boardLevel],req=++boardReq,list=$('board-list');
   $('board-level').textContent='Level '+(boardLevel+1)+' · '+lv.name;
   list.textContent='';$('board-msg').textContent='Loading…';
-  boardGet(lv.name).then(j=>{
+  for(const b of document.querySelectorAll('#board-seg .btn'))b.classList.toggle('on',(b.dataset.act==='boardsolo')===boardSolo);
+  boardGet(lv.name+(boardSolo?' solo':'')).then(j=>{
     if(req!==boardReq)return;
-    $('board-msg').textContent=j.top.length?'':'No times yet. Finish this level online to be the first.';
+    $('board-msg').textContent=j.top.length?'':boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.';
     const me=String(myName).toLowerCase();
     j.top.forEach((e,i)=>{
       const row=document.createElement('li');if(e.a.toLowerCase()===me||e.b.toLowerCase()===me)row.className='me';
       const rk=document.createElement('span'),nm=document.createElement('span'),tm=document.createElement('span');
       rk.className='rk';nm.className='nm';tm.className='tm';
-      rk.textContent=(i+1)+'.';nm.textContent=e.a+' & '+e.b;tm.textContent=fmtTime(e.t);
+      rk.textContent=(i+1)+'.';nm.textContent=boardSolo?e.a:e.a+' & '+e.b;tm.textContent=fmtTime(e.t);
       row.append(rk,nm,tm);list.append(row);
     });
   }).catch(()=>{if(req===boardReq)$('board-msg').textContent='Could not load the leaderboard. Check your internet connection.'});
@@ -713,7 +738,9 @@ function postUpdate(dt){
 // - on claude.ai: the artifact's live channel, with account names
 // - anywhere else (e.g. GitHub Pages): the Swellrider server on Cloudflare (hub-worker/). The lobby is one room
 //   there and every game is its own room; both players' updates go through it to the other player
-let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=0,p2pLoading=null,p2pErr=false;
+// the player's name: asked for before anything else; the old automatic "Rider 42" names don't count
+const savedName=(()=>{let v='';try{v=localStorage.getItem('sw-nick')||''}catch(e){}return /^Rider \d+$/.test(v)?'':v})();
+let roomNS=null,userNS=null,roomTried=false,myName='',netKind='none',lobbyAt=0,p2pLoading=null,p2pErr=false;
 const nameCache=new Map();
 // the server; a local test server can be used with ?hub=ws://127.0.0.1:8787 when the game itself runs on localhost
 const HUB_URL=(()=>{const q=new URLSearchParams(location.search).get('hub');
@@ -807,21 +834,18 @@ function startP2P(){ // connects only when someone opens the Online menu
     if(roomNS)roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()},()=>{});
   }else{
     netKind='p2p-lazy';
-    let saved='';try{saved=localStorage.getItem('sw-nick')||''}catch(e){}
-    myName=cleanName(saved)||('Rider '+(10+Math.floor(Math.random()*90)));
-    $('nick').value=myName;$('nick-wrap').hidden=false;
     if(!$('s-online').hidden)startP2P();
   }
   roomTried=true;updateOnlineAvail();
 })();
 function setNick(v){
-  const n=cleanName(v);if(!n)return;myName=n;
+  const n=cleanName(v);if(!n)return;myName=n;$('me-name').textContent=n;
   try{localStorage.setItem('sw-nick',n)}catch(e){}
   if(netKind==='p2p'&&roomNS)roomNS.presence({nm:n}).catch(()=>{});
   if(net)net.room.presence({nm:n}).catch(()=>{});
 }
-$('nick').addEventListener('change',e=>setNick(e.target.value));
-$('nick').addEventListener('blur',e=>{setNick(e.target.value);e.target.value=myName});
+function showNameScreen(){$('name-in').value='';$('name-go').disabled=true;$('name-back').hidden=!myName;showScreen('s-name')}
+$('name-in').addEventListener('input',e=>{$('name-go').disabled=!cleanName(e.target.value)});
 function peerName(p){
   if(netKind==='p2p')return Promise.resolve(cleanName(p&&p.presence&&p.presence.nm)||'Someone');
   return nameOf(p&&p.by);
@@ -1016,7 +1040,7 @@ function netTick(dt){
 }
 
 /* ---------- menus ---------- */
-const SCREENS=['s-title','s-online','s-host','s-join','s-pass','s-ready','s-board'];
+const SCREENS=['s-name','s-title','s-online','s-host','s-join','s-pass','s-ready','s-board'];
 let focusIdx=0;
 function menuOpen(){if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
@@ -1027,7 +1051,7 @@ function showScreen(id){
   if(id==='s-ready')renderReady();
   if(id==='s-online')updateOnlineAvail();
   // menus start on their first button; the password screen starts in its text field
-  requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'?0:Math.max(0,f.findIndex(x=>x.tagName==='BUTTON')))});
+  requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'||id==='s-name'?0:Math.max(0,(f.some(x=>x.classList.contains('on'))?f.findIndex(x=>x.classList.contains('on')):f.findIndex(x=>x.tagName==='BUTTON'&&!x.classList.contains('chip')))))});
 }
 const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-skip]),input')].filter(b=>b.offsetParent!==null);
 function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,f.length);f.forEach((b,j)=>b.classList.toggle('focus',j===focusIdx));try{f[focusIdx].focus({preventScroll:true});f[focusIdx].scrollIntoView({block:'nearest'})}catch(e){}}
@@ -1044,7 +1068,7 @@ function handleMenuKey(e,m){
   if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();navMove(m,{ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[k]);return}
   if(k==='Escape'){e.preventDefault();navBack(m);return}
   // on the password screens, just start typing: the key goes straight into the field
-  if((m.id==='s-host'||m.id==='s-pass')&&e.key&&e.key.length===1&&k!=='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if((m.id==='s-host'||m.id==='s-pass'||m.id==='s-name')&&e.key&&e.key.length===1&&k!=='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     const inp=[...m.querySelectorAll('input')].find(x=>x.offsetParent);if(inp){setFocus(m,focusables(m).indexOf(inp));return}}
   if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}}
 }
@@ -1086,7 +1110,9 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act;if(a&&ACT[a])ACT[a](b);
 });
 const ACT={
-  local(){resetAll();mode='local';state='lobby';showScreen(null)},
+  namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showScreen('s-title')},
+  rename(){showNameScreen()},
+  local(){if(!IS_DESKTOP)return;resetAll();mode='local';state='lobby';showScreen(null)},
   // single player: the other ball is "broken" and waits at its start, so you ride the whole way alone
   solo(){resetAll();mode='solo';myIdx=0;showScreen(null);join(players[0]);join(players[1])},
   online(){showScreen('s-online');startP2P();checkUpdate()},
@@ -1098,6 +1124,8 @@ const ACT={
   back(b){showScreen(b.dataset.to||'s-title')},
   board(){boardLevel=0;showScreen('s-board');showBoard()},
   boardprev(){boardStep(-1)},
+  boardpairs(){boardSolo=false;showBoard()},
+  boardsolo(){boardSolo=true;showBoard()},
   boardnext(){boardStep(1)},
   ready(){if(!net)return;net.rd=!net.rd;renderReady()},
   leave(){if(!net&&!$('s-host').hidden){showScreen('s-online');return}leaveOnline()},
@@ -1115,9 +1143,9 @@ const ACT={
 function predict(p){
   if(p.grounded||p.airT<0.05)return null;
   const lv=L(),fe=p.feather||0,nat=1-FEATHER_LIGHT*fe,g=G*lv.g*(p.gliding?GLIDE_G*nat:nat+2.4*(1+FEATHER_DIVE*fe)*p.inp.dive);
-  let x=p.x,y=p.y,vx=p.vx,vy=p.vy;const pts=[],dt=1/40;
+  let x=p.x,y=p.y,vx=p.vx,vy=p.vy;const pts=[],dt=1/40,push=fe>0?p.face*FEATHER_PUSH*fe:0;
   for(let i=0;i<160;i++){
-    vy-=g*dt;x+=vx*dt;y+=vy*dt;if(i%2===1)pts.push(x,y);
+    vy-=g*dt;vx+=push*clamp(1-Math.abs(vx)/BOOST_CAP,0,1)*dt;x+=vx*dt;y+=vy*dt;if(i%2===1)pts.push(x,y);
     const gy=ground(x);if(y-p.r<gy){const s=slope(x);return{pts,x,y:gy,s,good:s*vx<0}}
   }
   return{pts,x:null};
@@ -1324,7 +1352,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.globalAlpha=1;
     if(q.feather>0.01){ // motes from a feather cloud gather in a small canopy above the ball, as if holding it up; fewer as they fall off
       const n=Math.ceil(14*q.feather),Rm=Math.max(R,10),sp=Math.hypot(q.vx,q.vy)||1;
-      const cx=sx-q.vx/sp*Rm*0.55,cy=sy-Rm*2.8+q.vy/sp*Rm*0.2+Math.sin(time*1.6+q.i)*Rm*0.12; // trails a little behind
+      const cx=sx+q.face*Rm*1.1,cy=sy-Rm*2.6+q.vy/sp*Rm*0.2+Math.sin(time*1.6+q.i)*Rm*0.12; // leans ahead: it tows the ball forward
       ctx.save();ctx.globalCompositeOperation='lighter';
       ctx.save();ctx.translate(cx,cy);ctx.scale(1,0.6); // the canopy's own soft haze, an ellipse with no hard edge
       const hz=ctx.createRadialGradient(0,0,0,0,0,Rm*2.8);hz.addColorStop(0,css(MOTEC,0.2*q.feather));hz.addColorStop(0.6,css(MOTEC,0.07*q.feather));hz.addColorStop(1,css(MOTEC,0));
@@ -1502,7 +1530,7 @@ function drawBanner(){
   if(rows){yy+=6;const nw=w>420?24:16;
     for(const r of rows){
       ctx.font=FONT(r.me?700:500,15);ctx.fillStyle=r.me?'#ffd27a':'rgba(238,242,255,.8)';
-      ctx.textAlign='left';ctx.fillText(r.rank+'.  '+trunc(r.a,nw)+' & '+trunc(r.b,nw),x+28,yy);
+      ctx.textAlign='left';ctx.fillText(r.rank+'.  '+(r.solo?trunc(r.a,nw*2):trunc(r.a,nw)+' & '+trunc(r.b,nw)),x+28,yy);
       ctx.textAlign='right';ctx.fillText(fmtTime(r.t),x+w-28,yy);yy+=24}}
 }
 function render(){
@@ -1531,7 +1559,9 @@ function loop(t){
   if(showP!==pbtnShown){pbtnShown=showP;$('pbtn').hidden=!showP}
   render();requestAnimationFrame(loop);
 }
-showScreen('s-title');
+if(!IS_DESKTOP)$('local-btn').hidden=true;
+if(savedName)setNick(savedName);
+if(myName)showScreen('s-title');else showNameScreen();
 requestAnimationFrame(t=>{last=t;loop(t)});
 }
 </script>
