@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swellrider · connection check</title>
+<style>
+  :root{--bg:#0a0c16;--card:#12162a;--fg:#eef2ff;--muted:#9aa3c7;--ok:#78ffaa;--warn:#ffd27a;--bad:#ff8a8a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+  main{max-width:560px;margin:0 auto;display:grid;gap:16px}
+  h1{font-size:24px;margin:0}
+  p{margin:0;color:var(--muted)}
+  section{background:var(--card);border-radius:12px;padding:16px;display:grid;gap:8px}
+  h2{font-size:15px;margin:0;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .row{display:flex;justify-content:space-between;gap:12px}
+  .row b{font-weight:600;text-align:right}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+  #summary{font:600 15px ui-monospace,Menlo,Consolas,monospace;background:#0e1120;border-radius:8px;padding:10px 12px;user-select:all;word-break:break-word}
+  ul{margin:0;padding-left:20px}
+  a{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Connection check</h1>
+  <p>Open this page on both devices at the same time. It checks how each network lets the devices connect, and then tries to connect them directly.</p>
+
+  <section>
+    <h2>This device</h2>
+    <div class="row"><span>Device</span><b id="dev">…</b></div>
+    <div class="row"><span>Direct connections (IPv4)</span><b id="v4">checking…</b></div>
+    <div class="row"><span>IPv6</span><b id="v6">checking…</b></div>
+    <div class="row"><span>Matchmaking relays</span><b id="sig">connecting…</b></div>
+  </section>
+
+  <section>
+    <h2>Other devices with this page open</h2>
+    <div id="peers"><p>Looking… keep this page open on the other device too. This can take up to 30 seconds.</p></div>
+  </section>
+
+  <section>
+    <h2>Summary to send</h2>
+    <div id="summary">…</div>
+  </section>
+
+  <p><a href="./">Back to the game</a></p>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const ua=navigator.userAgent;
+const dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':'Other';
+const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser';
+$('dev').textContent=dev+' · '+br;
+const R={dev,br,v4:'?',v6:'?',sig:'?',peers:[]};
+const set=(id,txt,cls)=>{const e=$(id);e.textContent=txt;e.className=cls||''};
+const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v6,'relays:'+R.sig,'peers:'+(R.peers.length?R.peers.join(','):'none')].join(' · ')};
+summary();
+
+// 1) how this network maps outgoing UDP: ask three STUN servers from one socket and compare the public ports
+async function natCheck(){
+  if(!window.RTCPeerConnection){set('v4','not supported in this browser','bad');R.v4='no-webrtc';set('v6','–');return}
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});
+  pc.createDataChannel('x');const c=[];
+  pc.onicecandidate=e=>{if(e.candidate&&e.candidate.candidate)c.push(e.candidate.candidate)};
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r=>{const t=setTimeout(r,8000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}}});
+  pc.close();
+  const sr=c.map(s=>s.split(' ')).filter(p=>p[7]==='srflx'&&p[2].toLowerCase()==='udp');
+  const v4=sr.filter(p=>!p[4].includes(':')),v6=sr.filter(p=>p[4].includes(':'));
+  const v4keys=new Set(v4.map(p=>p[4]+':'+p[5]));
+  if(!v4.length){set('v4','blocked (no UDP to the internet)','bad');R.v4='blocked'}
+  else if(v4keys.size>1){set('v4','strict (address changes per destination)','warn');R.v4='strict'}
+  else{set('v4','good','ok');R.v4='good'}
+  if(v6.length){set('v6','yes','ok');R.v6='yes'}else{set('v6','no');R.v6='no'}
+  summary();
+}
+
+// 2) find the other device through the same matchmaking the game uses, then measure the direct link
+async function peerCheck(){
+  let T;
+  try{T=await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm')}catch(e){set('sig','could not load','bad');R.sig='load-failed';summary();return}
+  const room=T.joinRoom({appId:'swellrider-jn-check-1'},'check');
+  set('sig','connected','ok');R.sig='ok';summary();
+  const [sendInfo,getInfo]=room.makeAction('info');
+  const peers=new Map();
+  const mine=()=>({dev,br,v4:R.v4,v6:R.v6});
+  const render=()=>{
+    const el=$('peers');el.textContent='';
+    if(!peers.size){const p=document.createElement('p');p.textContent='Looking… keep this page open on the other device too. This can take up to 30 seconds.';el.appendChild(p);return}
+    const ul=document.createElement('ul');
+    for(const [,v] of peers){const li=document.createElement('li');
+      li.textContent=(v.info?v.info.dev+' · '+v.info.br+' (IPv4 '+v.info.v4+', IPv6 '+v.info.v6+')':'A device')+' · connected directly'+(v.ms!=null?' · '+v.ms+' ms':'');
+      li.className='ok';ul.appendChild(li)}
+    el.appendChild(ul);
+    R.peers=[...peers.values()].map(v=>(v.info?v.info.dev:'device')+(v.ms!=null?'@'+v.ms+'ms':''));summary();
+  };
+  room.onPeerJoin(id=>{peers.set(id,{info:null,ms:null});sendInfo(mine(),id);render()});
+  room.onPeerLeave(id=>{peers.delete(id);render()});
+  getInfo((d,id)=>{if(!d||typeof d!=='object')return;const v=peers.get(id)||{ms:null};
+    v.info={dev:String(d.dev).slice(0,20),br:String(d.br).slice(0,12),v4:String(d.v4).slice(0,10),v6:String(d.v6).slice(0,4)};peers.set(id,v);render()});
+  setInterval(async()=>{for(const id of peers.keys()){try{const ms=Math.round(await room.ping(id));const v=peers.get(id);if(v){v.ms=ms;render()}}catch(e){}}},2000);
+  setInterval(()=>{for(const id of peers.keys())sendInfo(mine(),id)},5000);
+  setTimeout(()=>{if(!peers.size){const p=document.createElement('p');p.className='warn';
+    p.textContent='No direct connection after 30 seconds. If the other device has this page open too, the two networks are blocking a direct link.';$('peers').appendChild(p)}},30000);
+}
+natCheck().then(peerCheck);
+</script>
+</body>
+</html>
