@@ -75,6 +75,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
     <button class="btn" data-act="back" data-to="s-title" data-back>Back</button>
   </div>
   <p id="online-note" class="msg">Connecting…</p>
+  <button class="btn primary" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same open games as everyone else</small></button>
 </div></div>
 
 <div id="s-host" class="screen" hidden><div class="card">
@@ -553,6 +554,20 @@ let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=
 const nameCache=new Map();
 const APP_ID='swellrider-jn-p2p-1',TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm';
 // where to ask for TURN relay details (see turn-worker/). Empty: direct connections only.
+// players on different versions use different matchmaking and can't see each other's games,
+// so the Online menu compares the running game with the copy on the site and offers a reload
+let updateCheckedAt=-1e9;
+async function checkUpdate(){
+  if(location.protocol!=='https:'||netKind==='claude'||performance.now()-updateCheckedAt<30000)return;
+  updateCheckedAt=performance.now();
+  try{
+    const txt=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+    const OPEN='<'+'script>',a=txt.indexOf(OPEN),b=txt.indexOf('<'+'/script>',a);if(a<0||b<0)return;
+    const CR=String.fromCharCode(13),norm=t=>t.split(CR).join('').trim();
+    const mine=[...document.scripts].find(x=>!x.src&&x.type!=='module');
+    if(mine&&norm(txt.slice(a+OPEN.length,b))!==norm(mine.textContent))$('update-btn').hidden=false;
+  }catch(e){}
+}
 const TURN_URL='https://swellrider-turn.jeremias-nater.workers.dev/';
 // matchmaking relays that were tested to work (Dec 2026); all are used at once, so one working relay is enough
 const RELAYS=['wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://relay.nostr.net','wss://yabu.me/v2','wss://nostr.data.haus','wss://nostr.sathoarder.com','wss://relay.mostro.network'];
@@ -897,7 +912,8 @@ document.addEventListener('click',e=>{
 });
 const ACT={
   local(){resetAll();mode='local';state='lobby';showScreen(null)},
-  online(){showScreen('s-online');startP2P()},
+  online(){showScreen('s-online');startP2P();checkUpdate()},
+  reload(){location.reload()},
   host(){showHostSetup()},
   openhost(){hostGame()},
   passjoin(){passJoin()},
