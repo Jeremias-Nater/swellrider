@@ -24,6 +24,7 @@ Never write a literal `</script>` (or `<script>`) inside the game's code, not ev
 - The game talks to rooms through a small interface: `presence(patch)`, `emit(topic, data)`, `on(topic, fn)`, `peers()`, `onPeers(fn)`, `leave()` (`hubRoom()` in `index.html`). The claude.ai artifact version of the game offers the same interface from the artifact's live channel, which is why that code path (`netKind==='claude'`) still exists.
 - All game data goes through the server on purpose (the owner chose this over peer-to-peer, which was unreliable). Presence goes out at most 20 times a second to stay inside the free plan's message quota.
 - The host is in charge: it starts levels and its presence carries the shared game state; the guest follows. Each player sends its own rider's position in presence. A dropped connection reconnects with the same peer id; a partner gone for longer gets a 30 s wait screen.
+- Leaderboard: `/board` on the same Worker, stored in its own Durable Object (`Board`, SQLite). One row per level name and pair of players (names in any order are one pair), keeping the pair's best time. Online, the host posts the time when the pair meets and passes the result to the guest; local co-op only shows the board. Times under 3 s are refused, and only the game's own site may post. The Leaderboard menu screen reads it too.
 - Lobby passwords: the password never leaves the browser. It is hashed into the room name, and a short check hash in the lobby listing lets a wrong password be rejected at once.
 
 Server commands (Node 22 or later), in `hub-worker/`:
@@ -59,7 +60,9 @@ Deploying changes a live service that real players use: only do it when the owne
 - Each level waits on its intro card until a player presses something (online: both players).
 - Zoom depends only on the screen width: every device sees the same width of the world at the same speed. Height never changes the zoom.
 - Minimal HUD: no level bar (only a small line at the very top for the gate count and the online signal), no distance readout to the partner, no "pull toward partner" animation. The edge arrow to the partner stays.
-- Energy is shown as the glow and ring around the ball, not as a bar. Hard landings throw sparks and shake the view slightly.
+- Energy is shown only as the glow around the ball (no ring, no bar); an empty ball is darker. Hard landings throw sparks and shake the view slightly.
+- The partner arrow sits on the screen edge where the straight line from you to your partner leaves the screen, pointing along it.
+- Landmark hills (the `peaks` of a level: The Ridge, Twin Peaks, Long Night) are drawn to stand out: a silhouette on the horizon on the way in, rock bands and a bright crest up close. Their size is tuned so they can just be crossed with momentum: a simple bot crosses The Ridge at 1400 high but not at 1600, so don't make them taller or steeper without testing. `peaks` must match the `gauss` terms in that level's `ground`.
 - Touch: left half of the screen boosts/glides, right half is gravity. The split overlay shows at the start of a level and fades out; no glow while holding during play.
 - Online: no join codes. Every open game is listed under the host's nickname; the host can set a password. Typed fields (nickname, password) take the keyboard even when a controller is connected.
 - The claude.ai artifact copy of the game is older and is not kept in sync; work on this repo.

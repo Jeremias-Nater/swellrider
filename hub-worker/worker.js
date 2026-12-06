@@ -32,9 +32,41 @@ function originOk(req, env) {
   try { const u = new URL(o); return u.hostname === 'localhost' || u.hostname === '127.0.0.1'; } catch { return false; }
 }
 
+// ---- leaderboard: the best time of each pair of players on each level ----
+//   GET  /board?level=<level name>                      -> {top:[{a,b,t}]}               (10 fastest)
+//   POST /board  body {"level","a","b","t"} as text     -> {rank, best, top}            (rank of this pair)
+// Sent as text/plain so browsers don't need a preflight request. Only the game's own site may post.
+const cleanName = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, '').trim().slice(0, 16) : '';
+const cleanLevel = v => typeof v === 'string' && /^[\w '’.-]{1,40}$/.test(v) ? v : '';
+
+function cors(req, env, res) {
+  const o = req.headers.get('Origin');
+  if (o && originOk(req, env)) { res.headers.set('Access-Control-Allow-Origin', o); res.headers.set('Vary', 'Origin'); }
+  return res;
+}
+const json = (v, status = 200) => new Response(JSON.stringify(v), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
+
+async function boardRequest(req, env, url) {
+  if (req.method === 'OPTIONS') return cors(req, env, new Response(null, {status: 204, headers: {'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type'}}));
+  const board = env.BOARD.get(env.BOARD.idFromName('board'));
+  if (req.method === 'GET') {
+    const level = cleanLevel(url.searchParams.get('level'));
+    if (!level) return cors(req, env, json({error: 'bad level'}, 400));
+    return cors(req, env, json({top: await board.top(level)}));
+  }
+  if (req.method !== 'POST') return json({error: 'method'}, 405);
+  if (!originOk(req, env)) return json({error: 'origin not allowed'}, 403);
+  let b;
+  try { const text = await req.text(); if (text.length > 1000) throw 0; b = JSON.parse(text); } catch { return cors(req, env, json({error: 'bad body'}, 400)); }
+  const level = cleanLevel(b && b.level), a = cleanName(b && b.a), c = cleanName(b && b.b), t = Number(b && b.t);
+  if (!level || !a || !c || !Number.isFinite(t) || t < 3 || t > 7200) return cors(req, env, json({error: 'bad entry'}, 400));
+  return cors(req, env, json(await board.submit(level, a, c, Math.round(t * 10) / 10)));
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/board') return boardRequest(req, env, url);
     if (url.pathname !== '/ws') return new Response('swellrider server ok', {headers: {'content-type': 'text/plain'}});
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected a websocket', {status: 426});
     if (!originOk(req, env)) return new Response('origin not allowed', {status: 403});
@@ -121,5 +153,33 @@ export class Room extends DurableObject {
     if (!a || !a.id) return; // replaced by a newer socket of the same peer
     const still = this.ctx.getWebSockets().some(o => o !== ws && (this.info(o) || {}).id === a.id);
     if (!still) this.broadcast(JSON.stringify({t: 'bye', id: a.id}), ws);
+  }
+}
+
+// The leaderboard, one Durable Object with its own SQLite database. One row per level and pair of
+// players (names in any order count as the same pair); a row only changes when the pair beats its time.
+export class Board extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS runs(
+      level TEXT NOT NULL, pair TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, t REAL NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY(level, pair))`);
+  }
+
+  top(level, n = 10) {
+    return this.sql.exec('SELECT a, b, t FROM runs WHERE level = ? ORDER BY t ASC, at ASC LIMIT ?', level, n).toArray()
+      .map(r => ({a: r.a, b: r.b, t: r.t}));
+  }
+
+  submit(level, a, b, t) {
+    const pair = [a, b].map(s => s.toLowerCase()).sort().join('\n');
+    this.sql.exec(`INSERT INTO runs(level, pair, a, b, t, at) VALUES(?, ?, ?, ?, ?, ?)
+      ON CONFLICT(level, pair) DO UPDATE SET a = excluded.a, b = excluded.b, t = excluded.t, at = excluded.at
+      WHERE excluded.t < runs.t`, level, pair, a, b, t, Date.now());
+    const best = this.sql.exec('SELECT t, at FROM runs WHERE level = ? AND pair = ?', level, pair).one();
+    const rank = this.sql.exec('SELECT COUNT(*) AS n FROM runs WHERE level = ? AND (t < ? OR (t = ? AND at < ?))',
+      level, best.t, best.t, best.at).one().n + 1;
+    return {rank, best: best.t, top: this.top(level)};
   }
 }

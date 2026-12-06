@@ -22,4 +22,16 @@ export function withCfResponse(fn) {
   const R = globalThis.Response; globalThis.Response = CfResponse;
   try { return fn(); } finally { globalThis.Response = R; }
 }
+// a stand-in for a Durable Object's ctx.storage.sql, on Node's built-in SQLite (in memory)
+export async function mockSqlStorage() {
+  const {DatabaseSync} = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  return {
+    exec(query, ...params) {
+      const st = db.prepare(query);
+      const rows = /^\s*SELECT/i.test(query) ? st.all(...params) : (st.run(...params), []);
+      return {toArray: () => rows, one: () => { if (rows.length !== 1) throw new Error('expected one row'); return rows[0]; }};
+    },
+  };
+}
 globalThis.WebSocketRequestResponsePair ??= class { constructor(a, b) { this.request = a; this.response = b; } };

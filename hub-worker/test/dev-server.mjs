@@ -2,12 +2,12 @@
 // Run: npm run dev   then open the game on localhost with ?hub=ws://127.0.0.1:8787
 import http from 'node:http';
 import {WebSocketServer} from 'ws';
-import {loadWorker, withCfResponse} from './load-worker.mjs';
+import {loadWorker, withCfResponse, mockSqlStorage} from './load-worker.mjs';
 
 const PORT = Number(process.env.PORT) || 8787;
 let pendingServer = null; // the socket wrapper the next WebSocketPair hands to the worker
 globalThis.WebSocketPair = class { constructor() { this[0] = {}; this[1] = pendingServer; } };
-const {default: worker, Room} = await loadWorker();
+const {default: worker, Room, Board} = await loadWorker();
 
 const rooms = new Map();
 function room(name) {
@@ -22,9 +22,16 @@ function room(name) {
   }
   return rooms.get(name);
 }
-const env = {ROOMS: {idFromName: n => n, get: n => room(n).obj}};
+const board = new Board({storage: {sql: await mockSqlStorage()}}, {}); // the leaderboard lives in memory here
+const env = {ROOMS: {idFromName: n => n, get: n => room(n).obj}, BOARD: {idFromName: n => n, get: () => board}};
 
-const srv = http.createServer((q, s) => s.end('swellrider dev server ok'));
+const srv = http.createServer(async (q, s) => { // plain HTTP (the leaderboard) goes through the worker too
+  const chunks = []; for await (const c of q) chunks.push(c);
+  const body = chunks.length && q.method !== 'GET' && q.method !== 'HEAD' ? Buffer.concat(chunks) : undefined;
+  const headers = {}; for (const [k, v] of Object.entries(q.headers)) if (typeof v === 'string') headers[k] = v;
+  const res = await worker.fetch(new Request(`http://127.0.0.1:${PORT}` + q.url, {method: q.method, headers, body}), env);
+  s.writeHead(res.status, Object.fromEntries(res.headers)); s.end(Buffer.from(await res.arrayBuffer()));
+});
 const wss = new WebSocketServer({noServer: true});
 srv.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, async ws => {

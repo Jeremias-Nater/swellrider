@@ -1,6 +1,6 @@
 // Unit tests for worker.js with a mock of the Durable Object WebSocket API.  Run: npm test
 import assert from 'node:assert/strict';
-import {loadWorker, withCfResponse} from './load-worker.mjs';
+import {loadWorker, withCfResponse, mockSqlStorage} from './load-worker.mjs';
 
 class MockWS {
   constructor() { this.sent = []; this.att = null; this.closed = false; }
@@ -13,7 +13,7 @@ class MockWS {
 }
 globalThis.WebSocketPair = class { constructor() { this[0] = new MockWS(); this[1] = new MockWS(); } };
 
-const {default: worker, Room} = await loadWorker();
+const {default: worker, Room, Board} = await loadWorker();
 
 // one mock Durable Object per room name, like Cloudflare's idFromName
 const rooms = new Map();
@@ -99,5 +99,32 @@ const res = await call(req(`/ws?room=${name}&id=fifthCCC`)); const fifth = G.ctx
 assert.equal(res.status, 101); assert.deepEqual(fifth.last(), {t: 'full'}); assert.equal(fifth.closed, true); ok('a full game turns newcomers away');
 const H2 = await conn(name, 'hostHOST'); assert.equal(H2.last().t, 'hi'); ok('a known peer can still reconnect to a full game');
 assert.equal(B.msgs().filter(m => m.t === 'ev').length, 0); ok('rooms are separate');
+
+// ---- leaderboard ----
+const board = new Board({storage: {sql: await mockSqlStorage()}}, {});
+env.BOARD = {idFromName: n => n, get: () => board};
+const post = (body, origin = ORIGIN) => worker.fetch(new Request('https://hub.example/board', {method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: {'content-type': 'text/plain', ...(origin ? {Origin: origin} : {})}}), env);
+const get = (level, origin = ORIGIN) => worker.fetch(new Request('https://hub.example/board?level=' + encodeURIComponent(level), {headers: origin ? {Origin: origin} : {}}), env);
+
+let r = await get('First Swell'); assert.equal(r.status, 200); assert.deepEqual(await r.json(), {top: []}); ok('empty board');
+assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN); ok('board answers the game site (CORS)');
+r = await post({level: 'First Swell', a: 'mias', b: 'Rider 34', t: 95.43});
+let j = await r.json(); assert.equal(j.rank, 1); assert.equal(j.best, 95.4); assert.deepEqual(j.top, [{a: 'mias', b: 'Rider 34', t: 95.4}]); ok('first entry is rank 1, time rounded to 0.1 s');
+j = await (await post({level: 'First Swell', a: 'anna', b: 'ben', t: 80})).json(); assert.equal(j.rank, 1); ok('a faster pair goes first');
+j = await (await post({level: 'First Swell', a: 'Rider 34', b: 'mias', t: 120})).json();
+assert.equal(j.rank, 2); assert.equal(j.best, 95.4); assert.equal(j.top.length, 2); ok('a slower run keeps the pair\'s best, names in any order are one pair');
+j = await (await post({level: 'First Swell', a: 'MIAS', b: 'rider 34', t: 70})).json();
+assert.equal(j.rank, 1); assert.deepEqual(j.top[0], {a: 'MIAS', b: 'rider 34', t: 70}); assert.equal(j.top.length, 2); ok('beating the time updates the row');
+j = await (await post({level: 'The Ridge', a: 'x', b: 'y', t: 50})).json(); assert.equal(j.top.length, 1); ok('levels are separate');
+assert.equal((await post({level: 'First Swell', a: 'a', b: 'b', t: 1})).status, 400); ok('impossibly fast time refused');
+assert.equal((await post({level: 'First Swell', a: '', b: 'b', t: 50})).status, 400); ok('empty name refused');
+assert.equal((await post({level: '<script>', a: 'a', b: 'b', t: 50})).status, 400); ok('odd level name refused');
+assert.equal((await post('not json')).status, 400); ok('junk body refused');
+assert.equal((await post({level: 'First Swell', a: 'a', b: 'b', t: 50}, 'https://evil.example')).status, 403); ok('posting from another site refused');
+j = await (await post({level: 'First Swell', a: '‮evil\u0000name that is far too long', b: 'b', t: 60})).json();
+assert.ok(j.top.some(e => e.a === 'evilname that is')); ok('names cleaned and cut to 16 characters');
+for (let i = 0; i < 12; i++) await post({level: 'Moonswell', a: 'p' + i, b: 'q', t: 100 + i});
+j = await (await get('Moonswell')).json(); assert.equal(j.top.length, 10); assert.equal(j.top[0].t, 100); ok('top 10 only, fastest first');
+j = await (await post({level: 'Moonswell', a: 'p11', b: 'q', t: 200})).json(); assert.equal(j.rank, 12); ok('rank given even outside the top 10');
 
 console.log('ALL PASSED', n);
