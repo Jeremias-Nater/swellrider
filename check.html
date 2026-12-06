@@ -35,6 +35,12 @@
   </section>
 
   <section>
+    <h2>Connection attempts</h2>
+    <div class="row"><span>Introduced to another device</span><b id="intro">not yet</b></div>
+    <div id="att"><p>None yet.</p></div>
+  </section>
+
+  <section>
     <h2>Other devices with this page open</h2>
     <div id="peers"><p>Looking… keep this page open on the other device too. This can take up to 30 seconds.</p></div>
   </section>
@@ -52,9 +58,35 @@ const ua=navigator.userAgent;
 const dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':'Other';
 const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser';
 $('dev').textContent=dev+' · '+br;
-const R={dev,br,v4:'?',v6:'?',sig:'?',peers:[]};
+const R={dev,br,v4:'?',v6:'?',sig:'?',peers:[],intro:0,att:[]};
 const set=(id,txt,cls)=>{const e=$(id);e.textContent=txt;e.className=cls||''};
-const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v6,'relays:'+R.sig,'peers:'+(R.peers.length?R.peers.join(','):'none')].join(' · ')};
+const summary=()=>{$('summary').textContent=[R.dev+'/'+R.br,'v4:'+R.v4,'v6:'+R.v6,'relays:'+R.sig,'intro:'+R.intro,'att:'+(R.att.length?R.att.join(','):'-'),'peers:'+(R.peers.length?R.peers.join(','):'none')].join(' · ')};
+
+// every connection Trystero makes goes through this class, so the page can tell
+// "never introduced" (relays) apart from "introduced, but the direct link failed" (networks)
+const attempts=[];
+const ctype=c=>{const m=/ typ (\w+)/.exec(c||'');const ip=(c||'').split(' ')[4]||'';return m?m[1]+(ip.includes(':')?'6':ip.endsWith('.local')?'-mdns':'4'):'?'};
+const remoteTypes=sdp=>[...new Set((sdp||'').split(/\r?\n/).filter(l=>l.startsWith('a=candidate:')).map(l=>ctype(l.slice(2))))];
+function renderAtt(){
+  const used=attempts.filter(a=>a.remote);
+  $('intro').textContent=used.length?'yes ('+used.length+'×)':'not yet';$('intro').className=used.length?'ok':'';
+  const el=$('att');el.textContent='';
+  if(!used.length){const p=document.createElement('p');p.textContent='None yet.';el.appendChild(p)}
+  for(const a of used.slice(-4)){const d=document.createElement('div');
+    const last=a.states[a.states.length-1]||'new';
+    d.className=last==='connected'||last==='completed'?'ok':last==='failed'?'bad':'warn';
+    d.textContent=a.states.join(' → ')+' · theirs: '+(a.remote.join(' ')||'none')+' · ours: '+([...a.local].join(' ')||'none');
+    el.appendChild(d)}
+  R.intro=used.length;R.att=used.slice(-3).map(a=>(a.states[a.states.length-1]||'new')+'['+a.remote.join('+')+']');summary();
+}
+class WatchedPC extends RTCPeerConnection{
+  constructor(cfg){super(cfg);const a={states:['new'],remote:null,local:new Set()};attempts.push(a);
+    this.addEventListener('icecandidate',e=>{if(e.candidate&&e.candidate.candidate){a.local.add(ctype(e.candidate.candidate));if(a.remote)renderAtt()}});
+    this.addEventListener('iceconnectionstatechange',()=>{a.states.push(this.iceConnectionState);if(a.remote)renderAtt()});
+    this._a=a}
+  async setRemoteDescription(d){const r=await super.setRemoteDescription(d);this._a.remote=remoteTypes(d&&d.sdp);renderAtt();return r}
+  async addIceCandidate(c){const r=await super.addIceCandidate(c);if(this._a.remote&&c&&c.candidate){const t=ctype(c.candidate);if(!this._a.remote.includes(t))this._a.remote.push(t);renderAtt()}return r}
+}
 summary();
 
 // 1) how this network maps outgoing UDP: ask three STUN servers from one socket and compare the public ports
@@ -80,8 +112,11 @@ async function natCheck(){
 async function peerCheck(){
   let T;
   try{T=await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm')}catch(e){set('sig','could not load','bad');R.sig='load-failed';summary();return}
-  const room=T.joinRoom({appId:'swellrider-jn-check-1'},'check');
-  set('sig','connected','ok');R.sig='ok';summary();
+  const room=T.joinRoom({appId:'swellrider-jn-check-1',rtcPolyfill:WatchedPC},'check');
+  set('sig','connecting…');
+  const relays=()=>{const m=T.getRelaySockets?T.getRelaySockets():{};const ws=Object.values(m);const open=ws.filter(w=>w&&w.readyState===1).length;
+    set('sig',open+' of '+ws.length+' reachable',open?'ok':'bad');R.sig=open+'/'+ws.length;summary()};
+  setTimeout(relays,4000);setInterval(relays,10000);
   const [sendInfo,getInfo]=room.makeAction('info');
   const peers=new Map();
   const mine=()=>({dev,br,v4:R.v4,v6:R.v6});
