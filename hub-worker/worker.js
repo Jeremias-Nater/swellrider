@@ -1,23 +1,33 @@
-// Swellrider hub: the online lobby and matchmaking, on Cloudflare.
+// Swellrider server: the online lobby and every online game, on Cloudflare.
 //
-// One Durable Object ("Hub") holds every open connection and does two jobs:
-//   /lobby  - the list of open games. Each browser sends its presence (name, and its game if it hosts one);
-//             everyone connected gets the full list at once and every change after that.
-//   /nostr  - a tiny Nostr relay that only passes messages along (nothing is stored). Trystero uses it
-//             to introduce the two browsers of a game; after that, game data goes device to device.
-// It uses the WebSocket hibernation API, so an idle lobby costs nothing.
+// Each room is one Durable Object ("Room"), found by its name:
+//   lobby       - everyone in the Online menu. Each browser posts its presence (its name, and its game
+//                 if it hosts one), so the Join list is simply everyone's presence.
+//   sw-<...>    - one online game. Both players' updates go through here to the other player.
+// A Durable Object starts near the first player who opens it, so a game's room sits close to its host.
+//
+// Protocol, JSON over one WebSocket per room:  wss://<host>/ws?room=<name>&id=<peer id>
+//   server -> client  {t:'hi', id, peers:[{id,p}]}   once, the others already in the room
+//                     {t:'pr', id, p}                someone's presence changed (p is their whole presence)
+//                     {t:'ev', id, d}                an event from someone (game rooms only)
+//                     {t:'bye', id}                  someone left
+//                     {t:'full'}                     the game already has its players
+//   client -> server  {t:'pr', p}  /  {t:'ev', d}  /  'ping' (answered 'pong')
+// A peer id is chosen by the browser, so a reconnect after a short drop keeps the same id.
 
 import {DurableObject} from 'cloudflare:workers';
 
 const DEFAULT_ORIGINS = ['https://jeremias-nater.github.io'];
-const MAX_MSG = 16384;      // Nostr signals carry SDP, a few KB
-const MAX_PRESENCE = 1024;  // lobby presence is tiny
-const MAX_SUBS = 8;         // Trystero opens 2 per room
+const MAX_MSG = 8192;
+const MAX_PRESENCE = 2048;      // what a socket can keep as its attachment
+const MAX_GAME_PEERS = 4;       // two players, plus room for a stale socket while someone reconnects
+const ROOM_RE = /^(lobby|sw-[a-z0-9-]{10,60})$/;
+const ID_RE = /^[a-zA-Z0-9]{6,32}$/;
 
 function originOk(req, env) {
   const o = req.headers.get('Origin');
   if (!o) return false;
-  const allowed = (env.ALLOWED_ORIGINS ? String(env.ALLOWED_ORIGINS).split(',').map(s => s.trim()) : DEFAULT_ORIGINS);
+  const allowed = env.ALLOWED_ORIGINS ? String(env.ALLOWED_ORIGINS).split(',').map(s => s.trim()) : DEFAULT_ORIGINS;
   if (allowed.includes(o)) return true;
   try { const u = new URL(o); return u.hostname === 'localhost' || u.hostname === '127.0.0.1'; } catch { return false; }
 }
@@ -25,107 +35,79 @@ function originOk(req, env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname !== '/lobby' && url.pathname !== '/nostr')
-      return new Response('swellrider hub ok', {headers: {'content-type': 'text/plain'}});
+    if (url.pathname !== '/ws') return new Response('swellrider server ok', {headers: {'content-type': 'text/plain'}});
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected a websocket', {status: 426});
     if (!originOk(req, env)) return new Response('origin not allowed', {status: 403});
-    const hub = env.HUB.get(env.HUB.idFromName('main'));
-    return hub.fetch(req);
+    const room = url.searchParams.get('room') || '', id = url.searchParams.get('id') || '';
+    if (!ROOM_RE.test(room) || !ID_RE.test(id)) return new Response('bad room or id', {status: 400});
+    return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(req);
   },
 };
 
-let nextId = 0;
-const newId = () => Date.now().toString(36) + '-' + (nextId++).toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-
-export class Hub extends DurableObject {
+export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    // answered by Cloudflare without waking the object
+    // keep-alive pings are answered by Cloudflare without waking the room
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch {}
   }
 
+  info(ws) { try { return ws.deserializeAttachment() || null; } catch { return null; } }
+
   async fetch(req) {
-    const kind = new URL(req.url).pathname === '/lobby' ? 'lobby' : 'nostr';
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server, [kind]);
-    if (kind === 'lobby') {
-      const id = newId();
-      server.serializeAttachment({id, p: {}});
-      const peers = [];
-      for (const ws of this.ctx.getWebSockets('lobby')) {
-        if (ws === server) continue;
-        const a = ws.deserializeAttachment();
-        if (a && a.id) peers.push({id: a.id, p: a.p || {}});
-      }
-      server.send(JSON.stringify({t: 'hi', id, peers}));
-    } else {
-      server.serializeAttachment({subs: []});
+    const url = new URL(req.url), room = url.searchParams.get('room'), id = url.searchParams.get('id');
+    const isGame = room !== 'lobby';
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+
+    const socks = this.ctx.getWebSockets().filter(w => w !== server);
+    const ids = new Set(socks.map(w => this.info(w)).filter(Boolean).map(a => a.id));
+    if (isGame && !ids.has(id) && ids.size >= MAX_GAME_PEERS) {
+      server.send(JSON.stringify({t: 'full'}));
+      server.close(4001, 'full');
+      return new Response(null, {status: 101, webSocket: client});
     }
+    // a reconnect replaces the old socket of the same peer, without telling the others it left
+    let keep = {};
+    for (const w of socks) {
+      const a = this.info(w);
+      if (a && a.id === id) { keep = a.p || {}; w.serializeAttachment({id: null}); try { w.close(4000, 'replaced'); } catch {} }
+    }
+    server.serializeAttachment({id, room, p: keep});
+    const peers = [], seen = new Set([id]);
+    for (const w of socks) {
+      const a = this.info(w);
+      if (a && a.id && !seen.has(a.id)) { seen.add(a.id); peers.push({id: a.id, p: a.p || {}}); }
+    }
+    server.send(JSON.stringify({t: 'hi', id, peers}));
     return new Response(null, {status: 101, webSocket: client});
   }
 
   async webSocketMessage(ws, msg) {
     if (typeof msg !== 'string' || msg.length > MAX_MSG) return;
-    if (msg === 'ping') { ws.send('pong'); return; }
-    const kind = this.ctx.getTags(ws)[0];
+    if (msg === 'ping') { try { ws.send('pong'); } catch {} return; }
+    const a = this.info(ws);
+    if (!a || !a.id) return;
     let m;
     try { m = JSON.parse(msg); } catch { return; }
-    if (kind === 'lobby') this.lobbyMessage(ws, m);
-    else this.nostrMessage(ws, m);
-  }
-
-  lobbyMessage(ws, m) {
-    if (!m || m.t !== 'pr' || !m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return;
-    const text = JSON.stringify(m.p);
-    if (text.length > MAX_PRESENCE) return;
-    const a = ws.deserializeAttachment() || {};
-    if (!a.id) return;
-    a.p = m.p;
-    ws.serializeAttachment(a);
-    this.broadcastLobby(JSON.stringify({t: 'pr', id: a.id, p: m.p}), ws);
-  }
-
-  broadcastLobby(text, except) {
-    for (const o of this.ctx.getWebSockets('lobby')) {
-      if (o === except) continue;
-      try { o.send(text); } catch {}
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'pr') {
+      if (!m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return;
+      const text = JSON.stringify(m.p);
+      if (text.length > MAX_PRESENCE) return;
+      a.p = m.p;
+      ws.serializeAttachment(a);
+      this.broadcast('{"t":"pr","id":' + JSON.stringify(a.id) + ',"p":' + text + '}', ws);
+    } else if (m.t === 'ev' && a.room !== 'lobby' && m.d !== undefined) {
+      this.broadcast('{"t":"ev","id":' + JSON.stringify(a.id) + ',"d":' + JSON.stringify(m.d) + '}', ws);
     }
   }
 
-  nostrMessage(ws, m) {
-    if (!Array.isArray(m)) return;
-    const [type] = m;
-    if (type === 'REQ') {
-      const [, subId, ...filters] = m;
-      if (typeof subId !== 'string' || subId.length > 128) return;
-      const a = ws.deserializeAttachment() || {subs: []};
-      const subs = (a.subs || []).filter(s => s.id !== subId);
-      // only the shape Trystero uses: kinds + #x tags. Anything else is accepted but matches nothing.
-      const f = filters.find(x => x && Array.isArray(x.kinds) && Array.isArray(x['#x'])) || {};
-      subs.push({id: subId, k: (f.kinds || []).slice(0, 4), x: (f['#x'] || []).slice(0, 4)});
-      a.subs = subs.slice(-MAX_SUBS);
-      ws.serializeAttachment(a);
-      ws.send(JSON.stringify(['EOSE', subId]));
-    } else if (type === 'CLOSE') {
-      const a = ws.deserializeAttachment() || {subs: []};
-      a.subs = (a.subs || []).filter(s => s.id !== m[1]);
-      ws.serializeAttachment(a);
-    } else if (type === 'EVENT') {
-      const ev = m[1];
-      if (!ev || typeof ev !== 'object' || typeof ev.id !== 'string' || !Array.isArray(ev.tags)) return;
-      ws.send(JSON.stringify(['OK', ev.id, true, '']));
-      const topics = ev.tags.filter(t => Array.isArray(t) && t[0] === 'x').map(t => t[1]);
-      if (!topics.length) return;
-      for (const o of this.ctx.getWebSockets('nostr')) {
-        const a = o.deserializeAttachment();
-        if (!a || !a.subs) continue;
-        for (const s of a.subs) {
-          if (s.k.includes(ev.kind) && s.x.some(x => topics.includes(x))) {
-            try { o.send(JSON.stringify(['EVENT', s.id, ev])); } catch {}
-          }
-        }
-      }
+  broadcast(text, except) {
+    for (const o of this.ctx.getWebSockets()) {
+      if (o === except) continue;
+      const a = this.info(o);
+      if (!a || !a.id) continue;
+      try { o.send(text); } catch {}
     }
   }
 
@@ -133,9 +115,11 @@ export class Hub extends DurableObject {
   async webSocketError(ws) { this.gone(ws); }
 
   gone(ws) {
-    if (this.ctx.getTags(ws)[0] !== 'lobby') return;
-    const a = ws.deserializeAttachment();
-    if (a && a.id) this.broadcastLobby(JSON.stringify({t: 'bye', id: a.id}), ws);
+    const a = this.info(ws);
+    try { ws.serializeAttachment({id: null}); } catch {}
     try { ws.close(1000, 'bye'); } catch {}
+    if (!a || !a.id) return; // replaced by a newer socket of the same peer
+    const still = this.ctx.getWebSockets().some(o => o !== ws && (this.info(o) || {}).id === a.id);
+    if (!still) this.broadcast(JSON.stringify({t: 'bye', id: a.id}), ws);
   }
 }

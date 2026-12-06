@@ -565,12 +565,14 @@ function postUpdate(dt){
 /* ---------- online: live channel ---------- */
 // Two ways to reach the other device, behind the same small room API (emit/on, presence, peers/onPeers, join, leave):
 // - on claude.ai: the artifact's live channel, with account names
-// - anywhere else (e.g. GitHub Pages): direct WebRTC between the devices via Trystero, which only uses
-//   public Nostr relays to introduce the two browsers; game data then flows device to device
+// - anywhere else (e.g. GitHub Pages): the Swellrider server on Cloudflare (hub-worker/). The lobby is one room
+//   there and every game is its own room; both players' updates go through it to the other player
 let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=0,p2pLoading=null,p2pErr=false;
 const nameCache=new Map();
-const APP_ID='swellrider-jn-p2p-1',TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm';
-// where to ask for TURN relay details (see turn-worker/). Empty: direct connections only.
+// the server; a local test server can be used with ?hub=ws://127.0.0.1:8787 when the game itself runs on localhost
+const HUB_URL=(()=>{const q=new URLSearchParams(location.search).get('hub');
+  return q&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?q:'wss://swellrider-hub.jeremias-nater.workers.dev'})();
+const selfId=(()=>{const c='abcdefghijklmnopqrstuvwxyz0123456789',b=crypto.getRandomValues(new Uint8Array(16));let r='';for(const x of b)r+=c[x%36];return r})();
 // players on different versions use different matchmaking and can't see each other's games,
 // so the Online menu compares the running game with the copy on the site and offers a reload
 let updateCheckedAt=-1e9;
@@ -585,58 +587,65 @@ async function checkUpdate(){
     if(mine&&norm(txt.slice(a+OPEN.length,b))!==norm(mine.textContent))$('update-btn').hidden=false;
   }catch(e){}
 }
-const TURN_URL='https://swellrider-turn.jeremias-nater.workers.dev/';
-// matchmaking relays that were tested to work (Dec 2026); all are used at once, so one working relay is enough
-const RELAYS=['wss://nostr.mom','wss://relay.snort.social','wss://offchain.pub','wss://relay.nostr.net','wss://yabu.me/v2','wss://nostr.data.haus','wss://nostr.sathoarder.com','wss://relay.mostro.network'];
-let iceCache=null;
-async function getIce(){ // when two networks block a direct link, a TURN relay carries the game data instead
-  if(!TURN_URL)return [];
-  if(iceCache&&Date.now()-iceCache.at<6*3600e3)return iceCache.v;
-  try{
-    const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
-    const r=await fetch(TURN_URL,{signal:c.signal,cache:'no-store'});clearTimeout(t);
-    const j=await r.json(),v=(Array.isArray(j.iceServers)?j.iceServers:[]).filter(x=>x&&x.urls&&x.username&&x.credential);
-    iceCache={at:Date.now(),v};return v;
-  }catch(e){console.warn('TURN relay unavailable, trying direct connections only',e);return []}
-}
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,16):'';
 async function getCap(n){
   try{return (window.claude&&window.claude.use)?(await window.claude.use(n))??null:null}catch(e){return null}
 }
-function p2pRoom(T,id,ice){
-  const room=T.joinRoom({appId:APP_ID,relayUrls:RELAYS,relayRedundancy:RELAYS.length,...(ice&&ice.length?{turnConfig:ice}:{})},id),others=new Map(),pl=new Set(),evl=new Map();
-  let mine={},snap=null,pend=false,last=0;
-  const base=(pid,me)=>({peer:pid,by:null,isMe:me,sameTab:me,kind:'viewer',guest:false});
-  const build=()=>{const a=[{...base(T.selfId,true),presence:mine,updatedAt:Date.now()}];
-    for(const [pid,v] of others)a.push({...base(pid,false),presence:v.presence,updatedAt:v.updatedAt});return snap=Object.freeze(a)};
-  const notify=()=>{build();for(const fn of pl){try{fn({peers:snap})}catch(e){console.error(e)}}};
-  const [sendPr,getPr]=room.makeAction('pr'),[sendEv,getEv]=room.makeAction('ev');
-  room.onPeerJoin(pid=>{if(!others.has(pid))others.set(pid,{presence:{},updatedAt:Date.now()});sendPr(mine,pid).catch(()=>{});notify()});
-  room.onPeerLeave(pid=>{others.delete(pid);notify()});
-  getPr((d,pid)=>{if(!d||typeof d!=='object'||Array.isArray(d))return;others.set(pid,{presence:d,updatedAt:Date.now()});notify()});
-  getEv((d,pid)=>{if(!d||typeof d!=='object'||typeof d.t!=='string')return;const fns=evl.get(d.t);if(!fns)return;
-    for(const fn of fns){try{fn({...base(pid,false),topic:d.t,data:d.d})}catch(e){console.error(e)}}});
-  const flush=()=>{pend=false;last=performance.now();sendPr(mine).catch(()=>{})}; // presence goes out at most ~30 times a second
-  return{
-    name:id,
-    presence(patch){const n={...mine};for(const k in patch){if(patch[k]===null)delete n[k];else n[k]=patch[k]}mine=n;snap=null;
-      if(!pend){pend=true;setTimeout(flush,Math.max(0,33-(performance.now()-last)))}return Promise.resolve()},
-    emit(t,d){return sendEv({t,d}).then(()=>{},()=>{})},
-    on(t,fn){if(!evl.has(t))evl.set(t,new Set());evl.get(t).add(fn);return()=>evl.get(t).delete(fn)},
-    peers(){return snap||build()},
-    onPeers(fn){pl.add(fn);queueMicrotask(()=>fn({peers:snap||build()}));return()=>pl.delete(fn)},
-    connected(){return true},
-    leave(){pl.clear();evl.clear();return Promise.resolve(room.leave()).catch(()=>{})},
-  };
+function hubRoom(name){ // one room on the server; resolves once the server has said who else is there
+  return new Promise((resolve,reject)=>{
+    const others=new Map(),pl=new Set(),evl=new Map(),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+    let mine={},snap=null,pend=false,last=0,ws=null,left=false,ready=false,tries=0;
+    const base=(pid,me)=>({peer:pid,by:null,isMe:me,sameTab:me,kind:'viewer',guest:false});
+    const build=()=>{const a=[{...base(selfId,true),presence:mine,updatedAt:Date.now()}];
+      for(const [pid,v] of others)a.push({...base(pid,false),presence:v.presence,updatedAt:v.updatedAt});return snap=Object.freeze(a)};
+    const notify=()=>{build();for(const fn of pl){try{fn({peers:snap})}catch(e){console.error(e)}}};
+    const raw=t=>{if(ws&&ws.readyState===1){try{ws.send(t)}catch(e){}}};
+    const flush=()=>{pend=false;last=performance.now();raw(JSON.stringify({t:'pr',p:mine}))}; // presence goes out at most 20 times a second
+    const fail=code=>{if(ready||left)return;left=true;stop();try{ws&&ws.close()}catch(e){}reject(Object.assign(new Error(code),{code}))};
+    const pingT=setInterval(()=>raw('ping'),25000),startT=setTimeout(()=>fail('timeout'),12000);
+    const stop=()=>{clearInterval(pingT);clearTimeout(startT)};
+    const api={
+      name,
+      presence(patch){const n={...mine};for(const k in patch){if(patch[k]===null)delete n[k];else n[k]=patch[k]}mine=n;snap=null;
+        if(!pend){pend=true;setTimeout(flush,Math.max(0,50-(performance.now()-last)))}return Promise.resolve()},
+      emit(t,d){raw(JSON.stringify({t:'ev',d:{t,d}}));return Promise.resolve()},
+      on(t,fn){if(!evl.has(t))evl.set(t,new Set());evl.get(t).add(fn);return()=>evl.get(t).delete(fn)},
+      peers(){return snap||build()},
+      onPeers(fn){pl.add(fn);queueMicrotask(()=>fn({peers:snap||build()}));return()=>pl.delete(fn)},
+      connected(){return !!ws&&ws.readyState===1},
+      leave(){left=true;stop();pl.clear();evl.clear();try{ws&&ws.close(1000)}catch(e){}return Promise.resolve()},
+    };
+    function open(){
+      const me=ws=new WebSocket(HUB_URL+'/ws?room='+encodeURIComponent(name)+'&id='+selfId);
+      me.onmessage=e=>{
+        if(me!==ws||typeof e.data!=='string'||e.data==='pong')return;
+        let m;try{m=JSON.parse(e.data)}catch(_){return}
+        if(m.t==='hi'){tries=0;others.clear();
+          for(const p of Array.isArray(m.peers)?m.peers:[])if(p&&typeof p.id==='string')others.set(p.id,{presence:obj(p.p),updatedAt:Date.now()});
+          if(Object.keys(mine).length)flush();notify();
+          if(!ready){ready=true;clearTimeout(startT);resolve(api)}}
+        else if(m.t==='pr'&&typeof m.id==='string'){others.set(m.id,{presence:obj(m.p),updatedAt:Date.now()});notify()}
+        else if(m.t==='bye'&&typeof m.id==='string'){if(others.delete(m.id))notify()}
+        else if(m.t==='ev'&&m.d&&typeof m.d.t==='string'&&typeof m.id==='string'){const fns=evl.get(m.d.t);
+          if(fns)for(const fn of fns){try{fn({...base(m.id,false),topic:m.d.t,data:m.d.d})}catch(err){console.error(err)}}}
+        else if(m.t==='full')fail('full');
+      };
+      me.onclose=()=>{
+        if(me!==ws||left)return;
+        if(!ready&&tries>=2){fail('offline');return}
+        tries++;setTimeout(()=>{if(!left)open()},Math.min(8000,500*2**tries)); // try again after a dropped connection
+      };
+    }
+    open();
+  });
 }
-function startP2P(){ // loaded only when someone opens the Online menu
+function startP2P(){ // connects only when someone opens the Online menu
   if(p2pLoading||netKind!=='p2p-lazy')return p2pLoading;
   p2pErr=false;updateOnlineAvail();
   p2pLoading=(async()=>{
     try{
-      const [T,ice]=await Promise.all([import(TRYSTERO),getIce()]);
-      const lobby=p2pRoom(T,'lobby',ice);
-      roomNS=Object.assign({},lobby,{join:async n=>p2pRoom(T,n,await getIce())});netKind='p2p';lobbyAt=performance.now();
+      const lobby=await hubRoom('lobby');
+      roomNS=Object.assign({},lobby,{join:n=>hubRoom(n)});netKind='p2p';lobbyAt=performance.now()-8000;
       lobby.presence({nm:myName});
       roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()});
     }catch(e){console.error(e);p2pErr=true;p2pLoading=null}
@@ -682,8 +691,8 @@ function updateOnlineAvail(){
   // once online play is ready, move the menu focus from Back to Host a game
   if(ok&&!was&&!$('s-online').hidden){const m=$('s-online');setFocus(m,focusables(m).findIndex(x=>x.dataset.act==='host'))}
   $('online-note').textContent=!roomTried?'Connecting…'
-    :ok?(netKind==='p2p'?'Your devices connect directly to each other. Works best on the same Wi-Fi.':'')
-    :netKind==='p2p-lazy'?(p2pErr?'Could not load online play. Check your internet connection, then go back and try again.':'Connecting…')
+    :ok?(netKind==='p2p'?'Connected to the game server.':'')
+    :netKind==='p2p-lazy'?(p2pErr?'Could not reach the game server. Check your internet connection, then go back and try again.':'Connecting…')
     :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.');
 }
 function send(d){if(net)net.room.emit('ev',d).catch(()=>{})}
@@ -725,10 +734,10 @@ async function hostGame(){
 }
 async function joinGame(id,pw,msg,label){
   if(!roomNS||net||joinBusy||!isId(id))return;joinBusy=true;
-  msg.textContent=netKind==='p2p'?'Connecting to '+label+'… this can take a few seconds.':'Joining '+label+'…';
+  msg.textContent='Joining '+label+'…';
   try{
-    let gr;try{gr=await roomNS.join(await roomFor(id,pw))}catch(e){msg.textContent='Could not join ('+((e&&e.code)||'error')+').';return}
-    const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),netKind==='p2p'?20000:4000);
+    let gr;try{gr=await roomNS.join(await roomFor(id,pw))}catch(e){msg.textContent=e&&e.code==='full'?'That game already has two players.':'Could not join ('+((e&&e.code)||'error')+').';return}
+    const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),6000);
     if(!host){gr.leave().catch(()=>{});msg.textContent='Could not reach '+label+'. It may have closed. Try again.';return}
     const others=gr.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest'));
     if(others.length>1){gr.leave().catch(()=>{});msg.textContent='That game already has two players.';return}
