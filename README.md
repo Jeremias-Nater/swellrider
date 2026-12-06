@@ -20,6 +20,10 @@ Hold gravity going downhill and let go before the climb. The dotted arc shows wh
 ## Modes
 
 - **Local co-op:** split screen on one device, with controllers, keyboard or touch.
-- **Online:** not available on this site yet.
+- **Online:** each player on their own device. One player hosts and gets a 4-letter code; the other opens the same link, picks the game from the list (or types the code) and joins. Type a name so your partner knows it's you. If someone drops out, the other waits 30 seconds for them to come back.
+
+## How online play works
+
+The two browsers talk to each other directly (WebRTC peer-to-peer), so there is no game server. To find each other they briefly use public Nostr relays through [Trystero](https://github.com/dmotz/trystero); after that, game data flows device to device. It works best on the same Wi-Fi. On some strict networks (for example certain mobile carriers or office firewalls) a direct connection can't be made.
 
 The whole game is one file, `index.html`, with no build step. GitHub Pages serves it straight from the `main` branch.

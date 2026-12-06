@@ -42,6 +42,9 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .slot .ch{font-size:34px;height:66px}
 .slot .ar{min-height:38px;font-size:14px}
 .msg{min-height:1.5em;color:var(--gold)!important}
+.field{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+.field input{font:600 17px var(--ui);color:var(--fg);background:#0e1120;border:1px solid #333a5a;border-radius:10px;min-height:48px;padding:10px 14px;width:100%;-webkit-user-select:text;user-select:text}
+.field input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .pc{border:2px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:2px}
 .pc .nm{font-weight:700;font-size:17px;overflow-wrap:anywhere}
@@ -71,6 +74,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
 <div id="s-online" class="screen" hidden><div class="card">
   <h2>Online</h2>
   <p>One player hosts, the other opens this same link and joins.</p>
+  <label class="field" id="nick-wrap" hidden>Your name, as your partner sees it<input id="nick" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
   <div class="list">
     <button class="btn primary" data-act="host" data-net>Host a game<small>Get a code and wait for your partner</small></button>
     <button class="btn" data-act="join" data-net>Join a game<small>Pick an open game from the list</small></button>
@@ -274,6 +278,7 @@ const KEYMAP=[
 ];
 const hasKey=a=>a.some(k=>keys[k]);
 addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'||e.code==='Escape'){e.preventDefault();e.target.blur()}return}
   const m=menuOpen();
   if(m){handleMenuKey(e,m);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Period'].includes(e.code))e.preventDefault();
@@ -537,18 +542,85 @@ function postUpdate(dt){
 }
 
 /* ---------- online: live channel ---------- */
-let roomNS=null,userNS=null,roomTried=false,myName='You';
+// Two ways to reach the other device, behind the same small room API (emit/on, presence, peers/onPeers, join, leave):
+// - on claude.ai: the artifact's live channel, with account names
+// - anywhere else (e.g. GitHub Pages): direct WebRTC between the devices via Trystero, which only uses
+//   public Nostr relays to introduce the two browsers; game data then flows device to device
+let roomNS=null,userNS=null,roomTried=false,myName='You',netKind='none',lobbyAt=0,p2pLoading=null,p2pErr=false;
 const nameCache=new Map();
+const APP_ID='swellrider-jn-p2p-1',TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm';
+const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,16):'';
 async function getCap(n){
-  for(let i=0;i<40&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));
   try{return (window.claude&&window.claude.use)?(await window.claude.use(n))??null:null}catch(e){return null}
 }
+function p2pRoom(T,id){
+  const room=T.joinRoom({appId:APP_ID},id),others=new Map(),pl=new Set(),evl=new Map();
+  let mine={},snap=null,pend=false,last=0;
+  const base=(pid,me)=>({peer:pid,by:null,isMe:me,sameTab:me,kind:'viewer',guest:false});
+  const build=()=>{const a=[{...base(T.selfId,true),presence:mine,updatedAt:Date.now()}];
+    for(const [pid,v] of others)a.push({...base(pid,false),presence:v.presence,updatedAt:v.updatedAt});return snap=Object.freeze(a)};
+  const notify=()=>{build();for(const fn of pl){try{fn({peers:snap})}catch(e){console.error(e)}}};
+  const [sendPr,getPr]=room.makeAction('pr'),[sendEv,getEv]=room.makeAction('ev');
+  room.onPeerJoin(pid=>{if(!others.has(pid))others.set(pid,{presence:{},updatedAt:Date.now()});sendPr(mine,pid).catch(()=>{});notify()});
+  room.onPeerLeave(pid=>{others.delete(pid);notify()});
+  getPr((d,pid)=>{if(!d||typeof d!=='object'||Array.isArray(d))return;others.set(pid,{presence:d,updatedAt:Date.now()});notify()});
+  getEv((d,pid)=>{if(!d||typeof d!=='object'||typeof d.t!=='string')return;const fns=evl.get(d.t);if(!fns)return;
+    for(const fn of fns){try{fn({...base(pid,false),topic:d.t,data:d.d})}catch(e){console.error(e)}}});
+  const flush=()=>{pend=false;last=performance.now();sendPr(mine).catch(()=>{})}; // presence goes out at most ~30 times a second
+  return{
+    name:id,
+    presence(patch){const n={...mine};for(const k in patch){if(patch[k]===null)delete n[k];else n[k]=patch[k]}mine=n;snap=null;
+      if(!pend){pend=true;setTimeout(flush,Math.max(0,33-(performance.now()-last)))}return Promise.resolve()},
+    emit(t,d){return sendEv({t,d}).then(()=>{},()=>{})},
+    on(t,fn){if(!evl.has(t))evl.set(t,new Set());evl.get(t).add(fn);return()=>evl.get(t).delete(fn)},
+    peers(){return snap||build()},
+    onPeers(fn){pl.add(fn);queueMicrotask(()=>fn({peers:snap||build()}));return()=>pl.delete(fn)},
+    connected(){return true},
+    leave(){pl.clear();evl.clear();return Promise.resolve(room.leave()).catch(()=>{})},
+  };
+}
+function startP2P(){ // loaded only when someone opens the Online menu
+  if(p2pLoading||netKind!=='p2p-lazy')return p2pLoading;
+  p2pErr=false;updateOnlineAvail();
+  p2pLoading=(async()=>{
+    try{
+      const T=await import(TRYSTERO);
+      const lobby=p2pRoom(T,'lobby');
+      roomNS=Object.assign({},lobby,{join:async n=>p2pRoom(T,n)});netKind='p2p';lobbyAt=performance.now();
+      lobby.presence({nm:myName});
+      roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()});
+    }catch(e){console.error(e);p2pErr=true;p2pLoading=null}
+    updateOnlineAvail();
+  })();
+  return p2pLoading;
+}
 (async()=>{
-  [roomNS,userNS]=await Promise.all([getCap('room'),getCap('user')]);roomTried=true;
-  if(userNS){try{myName=(await userNS.me()).name||'You'}catch(e){}}
-  updateOnlineAvail();
-  if(roomNS)roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()},()=>{});
+  for(let i=0;i<15&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));
+  if(window.claude&&window.claude.use){
+    [roomNS,userNS]=await Promise.all([getCap('room'),getCap('user')]);netKind=roomNS?'claude':'none';
+    if(userNS){try{myName=(await userNS.me()).name||'You'}catch(e){}}
+    if(roomNS)roomNS.onPeers(()=>{if(!$('s-join').hidden)renderGames()},()=>{});
+  }else{
+    netKind='p2p-lazy';
+    let saved='';try{saved=localStorage.getItem('sw-nick')||''}catch(e){}
+    myName=cleanName(saved)||('Rider '+(10+Math.floor(Math.random()*90)));
+    $('nick').value=myName;$('nick-wrap').hidden=false;
+    if(!$('s-online').hidden)startP2P();
+  }
+  roomTried=true;updateOnlineAvail();
 })();
+function setNick(v){
+  const n=cleanName(v);if(!n)return;myName=n;
+  try{localStorage.setItem('sw-nick',n)}catch(e){}
+  if(netKind==='p2p'&&roomNS)roomNS.presence({nm:n}).catch(()=>{});
+  if(net)net.room.presence({nm:n}).catch(()=>{});
+}
+$('nick').addEventListener('change',e=>setNick(e.target.value));
+$('nick').addEventListener('blur',e=>{setNick(e.target.value);e.target.value=myName});
+function peerName(p){
+  if(netKind==='p2p')return Promise.resolve(cleanName(p&&p.presence&&p.presence.nm)||'Someone');
+  return nameOf(p&&p.by);
+}
 async function nameOf(by){
   if(!by||!userNS)return 'Someone';
   if(nameCache.has(by))return nameCache.get(by);
@@ -557,7 +629,10 @@ async function nameOf(by){
 function updateOnlineAvail(){
   const ok=!!roomNS;
   document.querySelectorAll('[data-net]').forEach(b=>b.disabled=!ok);
-  $('online-note').textContent=!roomTried?'Connecting…':ok?'':(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not on this site yet. Local co-op works now.');
+  $('online-note').textContent=!roomTried?'Connecting…'
+    :ok?(netKind==='p2p'?'Your devices connect directly to each other. Works best on the same Wi-Fi.':'')
+    :netKind==='p2p-lazy'?(p2pErr?'Could not load online play. Check your internet connection, then go back and try again.':'Connecting…')
+    :(window.claude?'Online play is not available in this view. Open the game on claude.ai while signed in.':'Online play is not available here.');
 }
 function send(d){if(net)net.room.emit('ev',d).catch(()=>{})}
 const LETTERS='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -568,7 +643,7 @@ function startNet(gr,code,role,ix){
   resetAll();mode='online';myIdx=ix;
   net={room:gr,code,role,ix,ep:0,seenEp:null,partner:null,partnerName:'Your partner',lastPartner:null,waitT:0,rtt:null,rd:false,myPeer:null,pingT:0,pendingResume:null,uiT:0};
   state='ready';
-  gr.presence({role,ix,rd:0}).catch(()=>{});
+  gr.presence({role,ix,rd:0,nm:myName}).catch(()=>{});
   gr.on('ev',onEv,()=>{});
   gr.onPeers(onGamePeers,()=>{});
 }
@@ -585,9 +660,9 @@ async function hostGame(){
 }
 async function joinGame(code){
   if(!roomNS||net||!/^[A-Z]{4}$/.test(code))return;
-  const msg=!$('s-code').hidden?$('code-msg'):$('games-msg');msg.textContent='Joining '+code+'…';
+  const msg=!$('s-code').hidden?$('code-msg'):$('games-msg');msg.textContent=netKind==='p2p'?'Connecting to '+code+'… this can take a few seconds.':'Joining '+code+'…';
   let gr;try{gr=await roomNS.join('sw-'+code.toLowerCase())}catch(e){msg.textContent='Could not join ('+((e&&e.code)||'error')+').';return}
-  const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),4000);
+  const host=await waitFor(()=>gr.peers().find(p=>!p.sameTab&&p.presence&&p.presence.role==='host'),netKind==='p2p'?20000:4000);
   if(!host){gr.leave().catch(()=>{});msg.textContent='No open game with the code '+code+'.';return}
   const others=gr.peers().filter(p=>!p.sameTab&&p.presence&&(p.presence.role==='host'||p.presence.role==='guest'));
   if(others.length>1){gr.leave().catch(()=>{});msg.textContent='That game already has two players.';return}
@@ -611,7 +686,7 @@ function onGamePeers(){
 }
 function partnerJoined(p){
   net.partner=p.peer;net.partnerName=p.isMe?'You (other device)':'Your partner';
-  if(!p.isMe)nameOf(p.by).then(n=>{if(net&&net.partner===p.peer){net.partnerName=n;renderReady()}});
+  if(!p.isMe||netKind==='p2p')peerName(p).then(n=>{if(net&&net.partner===p.peer){net.partnerName=n;renderReady()}});
   if(net.role==='host'&&roomNS)roomNS.presence({h:{c:net.code,s:'playing'}}).catch(()=>{});
   if(net.waitT>0&&inGame()){
     if(net.lastPartner)send({k:'resume',to:p.peer,s:net.lastPartner});
@@ -752,16 +827,18 @@ function buildSlots(){
 function renderSlots(){for(let i=0;i<4;i++)$('slot'+i).textContent=codeChars[i]}
 function bumpSlot(s,dir){codeChars[s]=LETTERS[mod(LETTERS.indexOf(codeChars[s])+dir,26)];renderSlots()}
 function focusSlot(s){const m=$('s-code');setFocus(m,focusables(m).indexOf($('slot'+s)))}
+const GAMES_EMPTY=$('games-empty').textContent;
 function renderGames(){
   const list=$('games');list.textContent='';
   const games=(roomNS?roomNS.peers():[]).filter(p=>!p.sameTab&&p.presence&&p.presence.h&&p.presence.h.s==='waiting'&&/^[A-Z]{4}$/.test(p.presence.h.c||''));
   $('games-empty').hidden=games.length>0;
+  $('games-empty').textContent=netKind==='p2p'&&performance.now()-lobbyAt<8000?'Looking for open games…':GAMES_EMPTY;
   for(const g of games){
     const b=document.createElement('button');b.className='btn primary';b.dataset.code=g.presence.h.c;
     const nm=document.createElement('span'),sm=document.createElement('small');
-    nm.textContent=g.isMe?'Your game on another device':'…';sm.textContent='Code '+g.presence.h.c+' · waiting for a partner';
+    nm.textContent=g.isMe&&netKind!=='p2p'?'Your game on another device':'…';sm.textContent='Code '+g.presence.h.c+' · waiting for a partner';
     b.append(nm,sm);list.append(b);
-    if(!g.isMe)nameOf(g.by).then(n=>{nm.textContent=n+'’s game'});
+    if(!g.isMe||netKind==='p2p')peerName(g).then(n=>{nm.textContent=n+'’s game'});
   }
   const m=$('s-join');if(!m.hidden){const f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)))}
 }
@@ -789,9 +866,9 @@ document.addEventListener('click',e=>{
 });
 const ACT={
   local(){resetAll();mode='local';state='lobby';showScreen(null)},
-  online(){showScreen('s-online')},
+  online(){showScreen('s-online');startP2P()},
   host(){hostGame()},
-  join(){$('games-msg').textContent='';showScreen('s-join')},
+  join(){$('games-msg').textContent='';showScreen('s-join');setTimeout(()=>{if(!$('s-join').hidden)renderGames()},8200)},
   back(b){showScreen(b.dataset.to||'s-title')},
   code(){$('code-msg').textContent='';showScreen('s-code')},
   up(b){bumpSlot(+b.dataset.i,1)},
