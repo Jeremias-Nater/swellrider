@@ -277,6 +277,8 @@ const DE={
   'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.':
     'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
+  'Grand Swell':'Riesenwellen','The swells are giants here: the rolling ground of the first level, three times the size. Long dives, long climbs, big air.':'Hier sind die Wellen Riesen: der wellige Boden des ersten Levels, dreimal so gross. Lange Abfahrten, lange Anstiege, viel Luft.',
+  'The Basin':'Das Becken','The whole world slopes down to the middle. Ride the long descent and meet at the bottom.':'Die ganze Welt fällt zur Mitte hin ab. Fahrt die lange Abfahrt hinunter und trefft euch ganz unten.',
   'Long Night':'Lange Nacht','The longest crossing, in the dark. Few bubbles, so every smooth landing counts.':'Die längste Strecke, im Dunkeln. Wenige Blasen, also zählt jede saubere Landung.',
   // in the game
   'You paused the game for both of you.':'Du hast das Spiel für euch beide pausiert.','Your partner paused the game.':'Dein Partner hat das Spiel pausiert.',
@@ -383,6 +385,11 @@ const ramps=x=>{const u=x-Math.round(x/15000)*15000;return gauss(u,-1300,700,500
 // pumping swell after swell (bots crossed these more often than the old, half-size mountains without them)
 const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[[0,19200,2400]];
 const climb=pk=>x=>{let g=0,f=0;for(const [c,w,h] of pk){const e=Math.exp(-(((x-c)/w)**2));g+=h*e;f+=e}return g+wave(x,2200,280*Math.sqrt(Math.min(1,f)))};
+const BASIN_S=0.14,BASIN_R=9000; // The Basin: slope of its two sides and how round its bottom is
+const basinTilt=x=>BASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
+// a level's overall tilt (`tilt`, The Basin) also tilts the background hills, at the same angle on screen,
+// so the long descent shows in the whole picture and not only in the ground
+const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
 const LEVELS=[
  {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
@@ -403,11 +410,18 @@ const LEVELS=[
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
+ // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
+ {name:'Grand Swell',desc:'The swells are giants here: the rolling ground of the first level, three times the size. Long dives, long climbs, big air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,
+  ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
+ // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
+ {name:'The Basin',desc:'The whole world slopes down to the middle. Ride the long descent and meet at the bottom.',dist:380000,time:260,biome:1,g:1,
+  tilt:basinTilt,ground:x=>basinTilt(x)+wave(x,2000,150)+wave(x,8000,170,1)+wave(x,30000,300,2)},
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
 // levels unlock in order, saved on this device: finishing a level (in any mode) unlocks the next one
-let unlockedN=(()=>{let v=1;try{v=parseInt(localStorage.getItem('sw-unlocked'),10)||1}catch(e){}return clamp(v,1,LEVELS.length)})();
+let unlockedN=(()=>{let v=1;try{v=parseInt(localStorage.getItem('sw-unlocked'),10)||1;
+  if(v===9&&localStorage.getItem('sw-all-done')==='1'){v=10;localStorage.setItem('sw-unlocked','10');localStorage.removeItem('sw-all-done')}}catch(e){}return clamp(v,1,LEVELS.length)})();
 const isUnlocked=i=>i>=LEVELS.length||i%LEVELS.length<unlockedN;
 function unlockAfter(i){if(i%LEVELS.length===LEVELS.length-1){try{localStorage.setItem('sw-all-done','1')}catch(e){}}const n=Math.min(LEVELS.length,i>=LEVELS.length-1?LEVELS.length:i+2);if(n>unlockedN){unlockedN=n;try{localStorage.setItem('sw-unlocked',String(n))}catch(e){}}}
 function ground(x){return CUR(x)}
@@ -448,7 +462,7 @@ function drawScenery(vx,vy,vw,vh,cam,z,gC,pal,top){
   const sil=css(mix(mix(pal.far,top,0.3),[0,0,0],0.42)),warm=[255,170,90];
   const left=cam.x*FARF-vw/2/z-900,right=cam.x*FARF+vw/2/z+900;
   for(let c=Math.floor(left/SC_CH);c<=Math.floor(right/SC_CH);c++)for(const ft of sceneryIn(c)){
-    const x=vx+vw/2+(ft.fx-cam.x*FARF)*z,y=vy+vh/2-((gC-cam.y)*FARF+(700+farFn(ft.fx))*0.6)*z,u=z*0.6*ft.s,ph=ft.ph;
+    const x=vx+vw/2+(ft.fx-cam.x*FARF)*z,y=vy+vh/2-((gC-cam.y)*FARF+(700+farFn(ft.fx))*0.6+bgTilt(ft.fx,FARF,cam.x))*z,u=z*0.6*ft.s,ph=ft.ph;
     if(x<vx-260*u||x>vx+vw+260*u)continue;
     ctx.save();
     if(ft.kind==='fire'){ // a bonfire on a hilltop: a warm pool of light, a flickering flame, sparks and a thread of smoke
@@ -585,7 +599,9 @@ const isAuth=()=>!online()||net.role==='host';
 const startSide=i=>((i+li)%2===0?-1:1);
 function placePlayer(p){
   const lv=L(),d=lv.dist/2,s=startSide(p.i);
-  p.x=s*d;p.y=ground(p.x)+p.r*1.5;p.vx=-s*250;p.vy=0;p.face=-s;
+  // single player on a level that slopes to the middle (The Basin): the broken ball waits at the bottom, not up the far side
+  const bottom=lv.tilt&&mode==='solo'&&p.i===1;
+  p.x=bottom?s*1500:s*d;p.y=ground(p.x)+p.r*1.5;p.vx=bottom?0:-s*250;p.vy=0;p.face=-s;
   p.rev=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
 }
@@ -1545,7 +1561,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
 
   const layer=(f,fn,base,col)=>{
     ctx.beginPath();ctx.moveTo(vx,vy+vh);
-    for(let sx=0;sx<=vw+8;sx+=8){const wx=cam.x*f+(sx-vw/2)/z;ctx.lineTo(vx+sx,vy+vh/2-((gC-cam.y)*f+(base+fn(wx))*0.6)*z)}
+    for(let sx=0;sx<=vw+8;sx+=8){const wx=cam.x*f+(sx-vw/2)/z;ctx.lineTo(vx+sx,vy+vh/2-((gC-cam.y)*f+(base+fn(wx))*0.6+bgTilt(wx,f,cam.x))*z)}
     ctx.lineTo(vx+vw,vy+vh);ctx.closePath();ctx.fillStyle=css(col);ctx.fill();
   };
   layer(0.2,farFn,700,mix(pal.far,top,0.3+altK*0.5));
