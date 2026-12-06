@@ -24,8 +24,10 @@ Hold gravity going downhill and let go before the climb. The dotted arc shows wh
 
 ## How online play works
 
-The two browsers talk to each other directly (WebRTC), so there is no game server. To find each other they briefly use public Nostr relays through [Trystero](https://github.com/dmotz/trystero). When two networks block a direct link (common on mobile data, office or school networks, or two networks in the same building), the game falls back to a TURN relay on Cloudflare, which forwards the game data instead. The relay's short-lived credentials come from a tiny Cloudflare Worker in [`turn-worker/`](turn-worker/); see its README to set it up. Until `TURN_URL` in `index.html` points at it, only direct connections are used.
+Online play goes through a small server on Cloudflare ([`hub-worker/`](hub-worker/), a Worker with Durable Objects on the free plan). The Online menu is one room on the server, so the Join list is instant; every game is its own room, started close to its host, and both players' updates go through it to the other player. A dropped connection reconnects by itself.
 
-[`check.html`](https://jeremias-nater.github.io/swellrider/check.html) is a connection check: open it on two devices at once to see whether and how they can connect.
+Deploy or update the server with Node 22 or later: `cd hub-worker`, then `npx wrangler login` once, then `npx wrangler deploy`.
+
+The older peer-to-peer setup is kept for reference: [`turn-worker/`](turn-worker/) (TURN relay credentials) and [`check.html`](check.html) (a WebRTC connection check). The game no longer uses them.
 
 The whole game is one file, `index.html`, with no build step. GitHub Pages serves it straight from the `main` branch.
