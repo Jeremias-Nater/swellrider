@@ -60,6 +60,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
   <div class="list">
     <button class="btn primary" data-act="local">Local co-op<small>Two players on this screen, split top and bottom</small></button>
     <button class="btn" data-act="online">Online<small>Each player on their own device</small></button>
+    <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
   <p>Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.</p>
@@ -133,6 +134,7 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
     <button class="btn primary" data-act="resume" data-back>Resume</button>
     <button class="btn" data-act="restart" data-hostonly>Restart level</button>
     <button class="btn" data-act="skip" data-hostonly>Skip level</button>
+    <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen</button>
     <button class="btn" data-act="quit" id="quit-btn">Back to title</button>
   </div>
   <p id="hostonly-note" hidden>Only the host can restart or skip a level.</p>
@@ -159,6 +161,12 @@ kbd{font:600 12px var(--ui);background:#1b2036;border:1px solid #333a5a;border-r
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1;
+function fsLabels(){
+  const on=!!document.fullscreenElement;
+  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled;b.firstChild.textContent=on?'Exit full screen':'Full screen';
+    const sm=b.querySelector('small');if(sm)sm.hidden=on});
+}
+document.addEventListener('fullscreenchange',fsLabels);fsLabels();
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
@@ -296,9 +304,9 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;touches.clear()})
 const touches=new Map();
 function onTouch(e){e.preventDefault();usedTouch=true;
   if(e.type==='touchend'||e.type==='touchcancel'){for(const t of e.changedTouches)touches.delete(t.identifier)}
-  else for(const t of e.changedTouches)touches.set(t.identifier,t.clientX)}
+  else for(const t of e.changedTouches){if(e.type==='touchstart'&&hintHit(t.clientX,t.clientY))continue;if(e.type==='touchstart'||touches.has(t.identifier))touches.set(t.identifier,t.clientX)}}
 for(const ev of ['touchstart','touchmove','touchend','touchcancel'])cv.addEventListener(ev,onTouch,{passive:false});
-cv.addEventListener('pointerdown',()=>{if(state==='intro'&&inGame()&&!menuOpen())startEdge=true});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&hintHit(e.clientX,e.clientY))return;if(state==='intro'&&inGame()&&!menuOpen())startEdge=true});
 function touchState(){let l=false,r=false;for(const x of touches.values()){if(x<W/2)l=true;else r=true}return{l,r}}
 
 function getPads(){try{return navigator.getGamepads?navigator.getGamepads():[]}catch(e){return[]}}
@@ -450,6 +458,10 @@ function landing(p,imp,s,nl){
   if(ratio>0.6||(!downhill&&ratio>0.3)){if(p.combo>1)p.pop={text:'CHAIN BROKEN',t:1,good:false};p.combo=0}
   return false;
 }
+// sparks thrown upward in a fan, like dirt off a hard landing; size is in world units
+function spray(x,y,n,col,spd,size){for(let i=0;i<n;i++){const a=Math.PI*(0.08+0.84*Math.random()),s=spd*(0.35+Math.random()*0.65);
+  particles.push({x,y,vx:Math.cos(a)*s*1.3,vy:Math.sin(a)*s,life:0.5+Math.random()*0.7,max:1.2,col,sz:size*(0.6+Math.random()*0.8)})}
+  if(particles.length>1000)particles.splice(0,particles.length-1000)}
 function burst(x,y,n,col,spd){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=spd*(0.3+Math.random()*0.7);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.6+Math.random()*0.6,max:1.2,col})}if(particles.length>1000)particles.splice(0,particles.length-1000)}
 
 function winBanner(t){banner={title:'Together.',lines:['Time '+fmtTime(t),'Next: '+LEVELS[(li+1)%LEVELS.length].name]}}
@@ -516,7 +528,12 @@ function postUpdate(dt){
   flash=Math.max(0,flash-dt*1.6);
   for(const p of players){
     if(!p.joined){const c=p.cam;c.x+=110*dt;c.g+=(ground(c.x)-c.g)*Math.min(1,dt*0.8);c.y=c.g+500;c.z=base*0.8;continue}
-    if(p.impact>650){burst(p.x,p.y-p.r,Math.min(40,p.impact/60|0),BIO[L().biome].edge,p.impact*0.35);rumble(p,p.impact/2600,120)}
+    if(p.impact>650){ // a harsh landing: a spray of sparks up from the ground, a white flash in it, and a short shake
+      const k=clamp((p.impact-650)/2200,0,1),edge=BIO[L().biome].edge;
+      spray(p.x,p.y-p.r,Math.round(26+64*k),edge,p.impact*(0.45+0.25*k),5+5*k);
+      spray(p.x,p.y-p.r,Math.round(8+24*k),mix(edge,[255,255,255],0.75),p.impact*(0.35+0.2*k),4+4*k);
+      p.shake=Math.max(p.shake||0,2+7*k);rumble(p,p.impact/2600,120)}
+    p.shake=Math.max(0,(p.shake||0)-dt*(10+(p.shake||0)*4));
     p.impact=0;
     if(p.gliding){ // gold sparks behind the rider while the energy button is on
       const sp=Math.hypot(p.vx,p.vy)||1,dx=sp>60?p.vx/sp:p.face,dy=sp>60?p.vy/sp:0,n=p.grounded?2:1;
@@ -924,6 +941,9 @@ const ACT={
   resume(){requestPause()},
   restart(){requestRestart()},
   skip(){requestSkip()},
+  fullscreen(){const d=document;
+    if(d.fullscreenElement)d.exitFullscreen().catch(()=>{});
+    else d.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},
   quit(){if(online())leaveOnline();else{resetAll();mode='menu';showScreen('s-title')}},
   pause(){requestPause()},
 };
@@ -962,7 +982,8 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   const lv=L(),cam=p.cam,z=cam.z,pal=BIO[lv.biome],gC=Number.isFinite(cam.g)?cam.g:ground(cam.x);
   const altK=clamp((cam.y-gC-900)/3500,0,0.9);
   const top=mix(pal.top,SPACE,altK),bot=mix(pal.bot,SPACE,altK*0.75);
-  const SX=x=>vx+vw/2+(x-cam.x)*z,SY=y=>vy+vh/2-(y-cam.y)*z;
+  const sh=opt.ghost?0:p.shake||0,shx=sh*Math.sin(time*97),shy=sh*Math.cos(time*83); // landing shake, in screen pixels
+  const SX=x=>vx+vw/2+shx+(x-cam.x)*z,SY=y=>vy+vh/2+shy-(y-cam.y)*z;
 
   let gr=ctx.createLinearGradient(0,vy,0,vy+vh);gr.addColorStop(0,css(top));gr.addColorStop(1,css(bot));
   ctx.fillStyle=gr;ctx.fillRect(vx,vy,vw,vh);
@@ -1028,7 +1049,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       for(const s of STREAKS){
         const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*k*Math.sign(w),edge=Math.min(f,1-f)*8;
         ctx.strokeStyle=css([255,255,255],0.07*k*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
-  for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max(3*z,1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
+  for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max((q.sz||3)*z*(q.sz?0.5+0.5*a:1),1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
 
   for(const q of players){if(!q.joined||(fusion&&fusion.merged))continue;
     const col=COLORS[q.i],t=q.trail,tb=q.trailB||[];
@@ -1057,15 +1078,19 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       if(ready){
         // a calm light: a hot white centre and a soft halo that breathes slowly.
         // both brighten with energy; gold and a touch livelier while boosting or gliding
-        const on=q.gliding,Rg=Math.max(R,8),gc=on?mix(col,BOOSTC,.8):col,hot=mix(gc,[255,255,255],0.55);
+        const on=q.gliding,Rg=Math.max(R,10),gc=on?mix(col,BOOSTC,.8):col,hot=mix(gc,[255,255,255],0.55);
         const br=0.92+0.08*Math.sin(time*1.8+q.i*2)+(on?0.06*Math.sin(time*24):0)+(ek>0.95?0.06*Math.sin(time*3.2):0);
         ctx.save();ctx.globalCompositeOperation='lighter';
-        let gg=ctx.createRadialGradient(sx,sy,R*0.3,sx,sy,Rg*(2.6+0.6*ek));
-        gg.addColorStop(0,css(gc,(0.14+0.3*ek)*br));gg.addColorStop(0.35,css(gc,(0.06+0.16*ek)*br));gg.addColorStop(1,css(gc,0));
-        ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,Rg*(2.6+0.6*ek),0,TAU);ctx.fill();
-        gg=ctx.createRadialGradient(sx,sy,0,sx,sy,Rg*1.35);
-        gg.addColorStop(0,css(hot,(0.25+0.5*ek)*br));gg.addColorStop(1,css(gc,0));
-        ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,Rg*1.35,0,TAU);ctx.fill();
+        const halo=Rg*(2.2+2*ek);
+        let gg=ctx.createRadialGradient(sx,sy,R*0.3,sx,sy,halo);
+        gg.addColorStop(0,css(gc,(0.22+0.4*ek)*br));gg.addColorStop(0.4,css(gc,(0.1+0.24*ek)*br));gg.addColorStop(1,css(gc,0));
+        ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,halo,0,TAU);ctx.fill();
+        gg=ctx.createRadialGradient(sx,sy,0,sx,sy,Rg*1.5);
+        gg.addColorStop(0,css(hot,Math.min(1,(0.35+0.6*ek)*br)));gg.addColorStop(1,css(gc,0));
+        ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,Rg*1.5,0,TAU);ctx.fill();
+        // a thin ring around the ball: the more energy, the wider it sits. it shrinks while boosting
+        ctx.strokeStyle=css(gc,(0.3+0.35*ek)*br);ctx.lineWidth=on?2.5:1.5;
+        ctx.beginPath();ctx.arc(sx,sy,R+4+Rg*1.4*ek,0,TAU);ctx.stroke();
         ctx.restore();
       }
       if(q.gliding&&q.grounded){ // a bright bow wave in front of the ball: boosting forward
@@ -1116,6 +1141,31 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   }
   ctx.restore();
 }
+let partnerHintOff=false,hintBtns=[];
+try{partnerHintOff=localStorage.getItem('sw-partner-hint')==='off'}catch(e){}
+function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh){
+  if(partnerHintOff||state!=='play'||levelT>10||(online()&&p.i!==myIdx))return;
+  const a=clamp(levelT*3,0,1)*clamp(10-levelT,0,1);if(a<=0)return;
+  const t1='Your partner is this way',t2='Ride to them to finish the level',bt='Don’t show again';
+  ctx.save();ctx.globalAlpha=a;ctx.textBaseline='middle';
+  ctx.font=FONT(700,16);const w1=ctx.measureText(t1).width;ctx.font=FONT(500,13);const w2=ctx.measureText(t2).width,wb=ctx.measureText(bt).width;
+  const w=Math.max(w1,w2,wb+24)+28,h=104,right=ax>vx+vw/2;
+  let x=right?ax-24-w:ax+24,y=clamp(ay-h/2,vy+56,vy+vh-h-12);x=clamp(x,vx+8,vx+vw-w-8);
+  ctx.fillStyle='rgba(6,8,16,.82)';roundRect(x,y,w,h,12);ctx.fill();
+  ctx.strokeStyle=css(COLORS[o.i],0.8);ctx.lineWidth=2;roundRect(x,y,w,h,12);ctx.stroke();
+  ctx.textAlign='left';ctx.fillStyle=css(COLORS[o.i]);ctx.font=FONT(700,16);ctx.fillText(t1,x+14,y+22);
+  ctx.fillStyle='rgba(238,242,255,.85)';ctx.font=FONT(500,13);ctx.fillText(t2,x+14,y+44);
+  const bx=x+14,by=y+62,bw=wb+24,bh=30;
+  ctx.fillStyle='rgba(238,242,255,.12)';roundRect(bx,by,bw,bh,8);ctx.fill();
+  ctx.fillStyle='rgba(238,242,255,.9)';ctx.fillText(bt,bx+12,by+bh/2);
+  ctx.restore();
+  hintBtns.push({x:bx-6,y:by-6,w:bw+12,h:bh+12});
+}
+function hintHit(x,y){
+  if(!hintBtns.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h))return false;
+  partnerHintOff=true;hintBtns=[];try{localStorage.setItem('sw-partner-hint','off')}catch(e){}
+  return true;
+}
 function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
   const col=COLORS[p.i],lv=L(),narrow=vw<640;
   ctx.textBaseline='middle';
@@ -1128,6 +1178,7 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
       const cx=clamp(ox,vx+m,vx+vw-m),cy=clamp(oy,vy+m+60,vy+vh-m),ang=Math.atan2(oy-cy,ox-cx);
       ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);ctx.fillStyle=css(COLORS[o.i]);
       ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-10);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore();
+      drawPartnerHint(p,o,cx,cy,vx,vy,vw,vh);
     }
   }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText('Partner not connected',narrow?vx+vw-16:rx,ry1)}
   if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
@@ -1205,6 +1256,7 @@ function drawBanner(){
 }
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  hintBtns=[];
   if(mode==='online'){drawView(players[myIdx],0,0,W,H,{rp:60});drawTouchHint(0,0,W,H)}
   else if(mode==='local'){
     const h=Math.floor(H/2);
