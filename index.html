@@ -327,6 +327,7 @@ const DE={
   'You choose the level: use the arrows.':'Du wählst das Level: mit den Pfeilen.','{0} chooses the level.':'{0} wählt das Level.',
   'Asked to play · waiting for an answer':'Angefragt · wartet auf Antwort','They see your request at the top right of their screen':'Die Anfrage erscheint oben rechts auf dem Bildschirm',
   'Nobody else is in this game':'Sonst ist niemand in diesem Spiel',
+  'Revived!':'Wiederbelebt!',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
 };
@@ -406,6 +407,112 @@ function ground(x){return CUR(x)}
 // how much of the ground at x belongs to the level's landmark hills (the "peaks" in LEVELS; they are part of ground already)
 const peakAt=x=>{const p=L().peaks;if(!p)return 0;let v=0;for(const [c,w,h] of p)v+=gauss(x,c,w,h);return v};
 const slope=x=>(ground(x+1)-ground(x-1))/2;
+/* ---------- distant scenery: rare features on the far hills, and swarms of little birds ---------- */
+// Kept rare on purpose: about two features and two swarms on the way to your partner. Positions come from
+// the level and the place only, so both players see the same ones. What can appear depends on the level's look.
+const SCENERY=[
+  {kinds:['fire','fire','beam'],birds:1,beam:[150,255,225]},      // green
+  {kinds:['fire','beam','factory'],birds:0.6,beam:[255,160,95]},  // desert
+  {kinds:['beam','beam','fire'],birds:0.8,beam:[205,175,255]},    // violet
+  {kinds:['factory','factory','fire'],birds:1,beam:[225,255,140]},// olive
+  {kinds:['fire','beam','beam'],birds:0.5,beam:[140,185,255]},    // night
+];
+const FARF=0.2,SC_CH=8500,BIRD_CH=26000,sceneCache=new Map(),birdCache=new Map();
+function sceneryIn(c){ // far-hill chunk c (in far-layer units): one feature or none, on a hilltop
+  const key=li+':'+c;if(sceneCache.has(key))return sceneCache.get(key);
+  const r=rng((c*2654435761)^(li*40503+0x51ce));r();r();const S=SCENERY[L().biome],a=[];
+  if(r()<0.42){let fx=c*SC_CH+1500,best=-1e9;for(let i=0;i<14;i++){const x=c*SC_CH+1500+i*(SC_CH-3000)/13;if(farFn(x)>best){best=farFn(x);fx=x}}
+    a.push({kind:S.kinds[Math.floor(r()*S.kinds.length)],fx,ph:r()*TAU,s:0.85+r()*0.4})}
+  if(sceneCache.size>300)sceneCache.clear();sceneCache.set(key,a);return a;
+}
+function swarmsIn(c){ // world chunk c along the ride: one swarm or none; most far away, a few closer
+  const key=li+':'+c;if(birdCache.has(key))return birdCache.get(key);
+  const r=rng((c*2246822519)^(li*9176+0xb1d5));r();r();const a=[];
+  if(r()<0.34*SCENERY[L().biome].birds){const near=r()<0.22;
+    a.push({x:c*BIRD_CH+r()*BIRD_CH,f:near?0.55:0.2+r()*0.08,near,n:near?14+Math.floor(r()*10):20+Math.floor(r()*22),ph:r()*TAU,h:near?900+r()*500:1250+r()*700})}
+  if(birdCache.size>300)birdCache.clear();birdCache.set(key,a);return a;
+}
+function drawScenery(vx,vy,vw,vh,cam,z,gC,pal,top){
+  const sil=css(mix(mix(pal.far,top,0.3),[0,0,0],0.42)),warm=[255,170,90];
+  const left=cam.x*FARF-vw/2/z-900,right=cam.x*FARF+vw/2/z+900;
+  for(let c=Math.floor(left/SC_CH);c<=Math.floor(right/SC_CH);c++)for(const ft of sceneryIn(c)){
+    const x=vx+vw/2+(ft.fx-cam.x*FARF)*z,y=vy+vh/2-((gC-cam.y)*FARF+(700+farFn(ft.fx))*0.6)*z,u=z*0.6*ft.s,ph=ft.ph;
+    if(x<vx-260*u||x>vx+vw+260*u)continue;
+    ctx.save();
+    if(ft.kind==='fire'){ // a bonfire on a hilltop: a warm pool of light, a flickering flame, sparks and a thread of smoke
+      const fl=0.75+0.15*Math.sin(time*7+ph)+0.1*Math.sin(time*13.3+ph*2);
+      ctx.globalCompositeOperation='lighter';
+      let g=ctx.createRadialGradient(x,y-12*u,0,x,y-12*u,230*u);g.addColorStop(0,css(warm,0.22*fl));g.addColorStop(1,css(warm,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y-12*u,230*u,0,TAU);ctx.fill();
+      for(const [hh,ww,col,al] of [[58,15,[255,110,40],0.55],[40,10,[255,185,80],0.7],[24,6,[255,240,205],0.85]]){
+        const h=hh*u*(0.85+0.2*Math.sin(time*9+ph+hh)),w=ww*u,sw=Math.sin(time*5+ph+hh)*4*u;
+        ctx.fillStyle=css(col,al*fl);ctx.beginPath();ctx.moveTo(x-w,y-4*u);ctx.quadraticCurveTo(x-w*0.9,y-h*0.55,x+sw,y-h);ctx.quadraticCurveTo(x+w*0.9,y-h*0.55,x+w,y-4*u);ctx.closePath();ctx.fill()}
+      for(let i=0;i<7;i++){const tt=(time*0.55+i/7+ph)%1,px=x+Math.sin(i*3.1+time*1.3)*14*u*tt,py=y-30*u-tt*190*u;
+        ctx.fillStyle=css([255,210,130],0.8*(1-tt));ctx.fillRect(px,py,Math.max(1,2*u),Math.max(1,2*u))}
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<5;i++){const tt=(time*0.12+i/5+ph)%1;ctx.fillStyle=css(mix(pal.bot,[255,255,255],0.2),0.07*(1-tt));
+        ctx.beginPath();ctx.arc(x+tt*90*u+Math.sin(time*0.7+i)*8*u,y-70*u-tt*260*u,(8+tt*34)*u,0,TAU);ctx.fill()}
+      ctx.fillStyle=sil;ctx.beginPath();ctx.ellipse(x,y,26*u,7*u,0,0,TAU);ctx.fill();
+    }else if(ft.kind==='beam'){ // a slim tower sending a pulsing beam of light straight up into the sky
+      const S=SCENERY[L().biome],bc=S.beam,pul=0.6+0.4*Math.sin(time*1.1+ph),ang=0.05*Math.sin(time*0.17+ph),th=120*u,bl=Math.max(vh*1.5,3000*u);
+      ctx.fillStyle=sil;ctx.beginPath();ctx.moveTo(x-20*u,y+6*u);ctx.lineTo(x-6*u,y-th);ctx.lineTo(x+6*u,y-th);ctx.lineTo(x+20*u,y+6*u);ctx.closePath();ctx.fill();
+      ctx.fillRect(x-11*u,y-th-8*u,22*u,8*u);
+      ctx.globalCompositeOperation='lighter';ctx.translate(x,y-th-8*u);ctx.rotate(ang);
+      for(const [w,mw,al] of [[60,16,0.12],[18,5,0.32],[6,2,0.9]]){const g=ctx.createLinearGradient(0,0,0,-bl),bw=Math.max(mw,w*u);
+        g.addColorStop(0,css(mix(bc,[255,255,255],w<10?0.6:0),al*pul));g.addColorStop(0.5,css(bc,al*pul*0.45));g.addColorStop(1,css(bc,0));
+        ctx.fillStyle=g;ctx.fillRect(-bw/2,-bl,bw,bl)}
+      const g=ctx.createRadialGradient(0,0,0,0,0,46*u);g.addColorStop(0,css([255,255,255],0.7*pul));g.addColorStop(0.3,css(bc,0.35*pul));g.addColorStop(1,css(bc,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,46*u,0,TAU);ctx.fill();
+    }else if(ft.kind==='factory'){ // a works with a big turning gear, lit windows and a smoking chimney
+      const gx=x-120*u,gy=y-78*u,R=58*u,rot=time*0.35+ph;
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<6;i++){const tt=(time*0.1+i/6+ph)%1;ctx.fillStyle=css(mix(pal.bot,[255,255,255],0.25),0.1*(1-tt)*Math.min(1,tt*5));
+        ctx.beginPath();ctx.arc(x+36*u+tt*150*u+Math.sin(time*0.5+i)*10*u,y-160*u-tt*240*u,(10+tt*46)*u,0,TAU);ctx.fill()}
+      ctx.fillStyle=sil;
+      ctx.beginPath();ctx.moveTo(x-80*u,y+20*u);ctx.lineTo(x-80*u,y-60*u);
+      for(let i=0;i<3;i++){const bx=x-80*u+i*44*u;ctx.lineTo(bx+30*u,y-84*u);ctx.lineTo(bx+30*u,y-60*u);ctx.lineTo(bx+44*u,y-60*u)}
+      ctx.lineTo(x+52*u,y-60*u);ctx.lineTo(x+52*u,y+20*u);ctx.closePath();ctx.fill();
+      ctx.fillRect(x+28*u,y-160*u,14*u,110*u);
+      // the gear: teeth all round, a rim and spokes catching a little light so you can see it turn
+      ctx.beginPath();for(let i=0;i<40;i++){const a=rot+i/40*TAU,rr=(Math.floor(i/2)%2?R:R*1.17);ctx.lineTo(gx+Math.cos(a)*rr,gy+Math.sin(a)*rr)}ctx.closePath();ctx.fill();
+      ctx.fillRect(gx-6*u,gy,12*u,y+20*u-gy);
+      const lit=css(mix(pal.edge,warm,0.3),0.35);ctx.strokeStyle=lit;ctx.lineWidth=Math.max(1,2.2*u);
+      ctx.beginPath();ctx.arc(gx,gy,R*0.72,0,TAU);ctx.stroke();
+      for(let i=0;i<5;i++){const a=rot+i/5*TAU;ctx.beginPath();ctx.moveTo(gx+Math.cos(a)*R*0.18,gy+Math.sin(a)*R*0.18);ctx.lineTo(gx+Math.cos(a)*R*0.7,gy+Math.sin(a)*R*0.7);ctx.stroke()}
+      ctx.beginPath();ctx.arc(gx,gy,R*0.16,0,TAU);ctx.stroke();
+      // a small gear meshing with it, turning the other way
+      const sx2=gx-R*1.5,sy2=gy+R*0.72,r2=R*0.45,rot2=-rot*(R/r2);ctx.fillStyle=sil;
+      ctx.beginPath();for(let i=0;i<20;i++){const a=rot2+i/20*TAU,rr=(Math.floor(i/2)%2?r2:r2*1.25);ctx.lineTo(sx2+Math.cos(a)*rr,sy2+Math.sin(a)*rr)}ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.arc(sx2,sy2,r2*0.3,0,TAU);ctx.stroke();
+      ctx.globalCompositeOperation='lighter';
+      for(let i=0;i<6;i++){const on=Math.sin(time*0.6+i*1.7+ph)>-0.6;if(!on)continue;ctx.fillStyle=css(warm,0.75);ctx.fillRect(x-70*u+i*20*u,y-44*u,8*u,9*u)}
+    }
+    ctx.restore();
+  }
+}
+function drawBirds(vx,vy,vw,vh,cam,z,gC,pal,top,near){
+  const night=L().biome===4,dark=css(mix(top,[0,0,0],0.55),0.85),glow=[220,230,255];
+  const c0=Math.floor((cam.x-60000)/BIRD_CH),c1=Math.floor((cam.x+60000)/BIRD_CH);
+  for(let c=c0;c<=c1;c++)for(const w of swarmsIn(c)){
+    if(w.near!==near)continue;
+    const f=w.f,lx=w.x*f;
+    const ctr=tt=>[lx+1100*Math.sin(tt*0.06+w.ph)+420*Math.sin(tt*0.17+w.ph*2),w.h+260*Math.sin(tt*0.11+w.ph)+90*Math.sin(tt*0.37+w.ph)];
+    const [cx]=ctr(time);const scx=vx+vw/2+(cx-cam.x*f)*z;if(scx<vx-500||scx>vx+vw+500)continue;
+    const bs=(near?11:6)*z*(near?1:1.3);
+    ctx.save();if(night)ctx.globalCompositeOperation='lighter';
+    ctx.strokeStyle=night?css(glow,0.55):dark;ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=Math.max(1,bs*0.32);ctx.lineCap='round';
+    for(let i=0;i<w.n;i++){
+      const tt=time-i*0.05,[px,py]=ctr(tt); // each bird follows the leader's path a little later: the flock streams and folds
+      const oa=i*2.39+tt*(0.35+(i%3)*0.12)*(i%2?1:-1),orr=(26+(i*37)%70)*(1+0.35*Math.sin(tt*0.45+i));
+      const bx=vx+vw/2+(px+Math.cos(oa)*orr*1.5-cam.x*f)*z,by=vy+vh/2-((gC-cam.y)*f+(py+Math.sin(oa)*orr*0.6)*0.6)*z;
+      if(by<vy-20||by>vy+vh)continue;
+      if(bs<4){ctx.beginPath();ctx.arc(bx,by,Math.max(0.9,bs*0.3),0,TAU);ctx.fill();continue}
+      const fl=Math.sin(time*(9+(i%4))+i*1.3)*bs*0.55; // little wings flapping
+      ctx.beginPath();ctx.moveTo(bx-bs,by-fl);ctx.quadraticCurveTo(bx-bs*0.4,by-fl*0.3-bs*0.1,bx,by);ctx.quadraticCurveTo(bx+bs*0.4,by-fl*0.3-bs*0.1,bx+bs,by-fl);ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 const farFn=x=>300*Math.sin(x*0.0007+3)+150*Math.sin(x*0.0019+1)+60*Math.sin(x*0.005);
 const midFn=x=>220*Math.sin(x*0.0012+5)+90*Math.sin(x*0.0035+2)+30*Math.sin(x*0.009);
 
@@ -455,7 +562,8 @@ let fusion=null,flash=0,pauseBy='';
 let particles=[],paused=false,time=0,state='lobby',stateT=0,levelT=0,introGo=false,startEdge=false,inputLock=false,teamScore=0,levelGathered=0,prevSide=1,banner=null,gateMsgT=0;
 const inGame=()=>state==='intro'||state==='play'||state==='win'||state==='fail';
 const viewH=()=>mode==='online'||mode==='solo'?H:H/2;
-const isBroken=p=>mode==='solo'&&p.i===1; // single player: the partner's ball doesn't move
+const isBroken=p=>mode==='solo'&&p.i===1&&!(p.rev>=1); // single player: the partner's ball doesn't move, until you reach it and revive it
+const REVIVE_T=1.4;
 const VIEW_W=2100; // world units across the screen at rest, on every device
 const baseZ=()=>W/VIEW_W;
 const online=()=>mode==='online'&&!!net;
@@ -466,7 +574,7 @@ const startSide=i=>((i+li)%2===0?-1:1);
 function placePlayer(p){
   const lv=L(),d=lv.dist/2,s=startSide(p.i);
   p.x=s*d;p.y=ground(p.x)+p.r*1.5;p.vx=-s*250;p.vy=0;p.face=-s;
-  p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
+  p.rev=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
 }
 function startLevel(i){
@@ -770,8 +878,10 @@ function showBoard(){
 function fmtTime(t){t=Math.max(0,t);const m=Math.floor(t/60),sec=t-m*60;return m+':'+sec.toFixed(1).padStart(4,'0')}
 function startFusion(mx,my){
   const a=players[0],b=players[1];
-  fusion={x:mx,y:my,t:0,r0:Math.hypot(a.x-b.x,a.y-b.y)/2,a:[Math.atan2(a.y-my,a.x-mx),Math.atan2(b.y-my,b.x-mx)],merged:false,mt:0,rings:[]};
-  state='win';stateT=8;
+  // single player: first the broken ball comes back to life, then the usual fusion
+  const rv=mode==='solo'&&isBroken(b)?REVIVE_T:0;
+  fusion={x:mx,y:my,t:0,r0:Math.hypot(a.x-b.x,a.y-b.y)/2,a:[Math.atan2(a.y-my,a.x-mx),Math.atan2(b.y-my,b.x-mx)],merged:false,mt:0,rings:[],rv};
+  state='win';stateT=8+rv;
   players.forEach(p=>rumble(p,.4,150));
 }
 function checkMeet(){
@@ -787,7 +897,19 @@ function checkMeet(){
   if(online())send({k:'meet',x:Math.round(mx),y:Math.round(my),t:Math.round(levelT*10)/10,sc:teamScore});
 }
 function updateFusion(dt){
-  const f=fusion;f.t+=dt;
+  const f=fusion;
+  if(f.rv>0){ // the revive: light streams into the broken ball, its glow fills up, then it flashes back to life
+    const a=players[0],b=players[1],side=Math.sign(a.x-b.x)||1;f.rv=Math.max(0,f.rv-dt);const k=1-f.rv/REVIVE_T;
+    a.vx=a.vy=0;a.x+=(b.x+side*70-a.x)*Math.min(1,dt*5);a.y+=(Math.max(b.y,ground(a.x)+a.r)-a.y)*Math.min(1,dt*5);
+    b.rev=Math.min(0.999,k);b.energy=E_MAX*k*k;
+    for(let i=0;i<3;i++){const an=Math.random()*TAU,d=180+Math.random()*160,sp=d/0.5;
+      particles.push({x:b.x+Math.cos(an)*d,y:b.y+Math.sin(an)*d,vx:-Math.cos(an)*sp,vy:-Math.sin(an)*sp,life:.5,max:.5,sz:5,col:Math.random()<0.5?COLORS[1]:mix(COLORS[1],[255,255,255],0.6)})}
+    if(Math.random()<dt*6)rumble(a,0.1+k*0.3,60);
+    if(f.rv<=0){b.rev=1;b.energy=E_MAX;flash=0.5;burst(b.x,b.y,80,COLORS[1],800);burst(b.x,b.y,40,[255,255,255],1000);rumble(a,0.8,300);
+      a.pop={text:t('Revived!'),t:1.6,good:true};
+      f.x=(a.x+b.x)/2;f.y=Math.max((a.y+b.y)/2,ground(f.x)+180);f.r0=Math.hypot(a.x-b.x,a.y-b.y)/2;f.a=[Math.atan2(a.y-f.y,a.x-f.x),Math.atan2(b.y-f.y,b.x-f.x)]}
+    return}
+  f.t+=dt;
   const k=clamp(f.t/1.4,0,1),e=k*k*(3-2*k);
   if(!f.merged){
     players.forEach((p,i)=>{
@@ -842,7 +964,7 @@ function postUpdate(dt){
       for(let i=0;i<n;i++)particles.push({x:p.x-dx*p.r,y:p.y-dy*p.r,vx:-dx*380+(Math.random()-.5)*160,vy:-dy*380+(Math.random()-.5)*160,life:.35,max:.35,col:BOOSTC});
     }
     if(p.emptyT>0)p.emptyT-=dt;
-    if(isBroken(p)&&inGame()&&Math.random()<dt*2.2)for(let i=0;i<5;i++)
+    if(isBroken(p)&&!(p.rev>0)&&inGame()&&Math.random()<dt*2.2)for(let i=0;i<5;i++)
       particles.push({x:p.x+(Math.random()-.5)*14,y:p.y+p.r*0.4,vx:(Math.random()-.5)*300,vy:150+Math.random()*300,life:.45,max:.45,col:[255,214,140],sz:3});
     if(hasAlly(p))updateAlly(p,dt);
     p.trail.push(p.x,p.y);p.trailB.push(p.gliding?(p.grounded?2:1):0);if(p.trail.length>70){p.trail.splice(0,2);p.trailB.splice(0,1)}
@@ -1414,7 +1536,10 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       sg.addColorStop(0,css(mix(pal.edge,[255,255,255],0.5),0.9));sg.addColorStop(0.18,css(mix(pal.far,pal.edge,0.25)));sg.addColorStop(1,css(mix(pal.mid,top,0.1)));
       ctx.fillStyle=sg;ctx.fill();ctx.restore()}
   }
+  drawBirds(vx,vy,vw,vh,cam,z,gC,pal,top,false);
+  drawScenery(vx,vy,vw,vh,cam,z,gC,pal,top);
   layer(0.45,midFn,320,mix(pal.mid,top,0.12+altK*0.5));
+  drawBirds(vx,vy,vw,vh,cam,z,gC,pal,top,true);
 
   const wL=cam.x-vw/2/z,wR=cam.x+vw/2/z;
   const cloudCol=mix(pal.bot,[255,255,255],0.55);
@@ -1518,14 +1643,20 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.strokeStyle=grad([255,250,230],(r.hot?0.8:0.45)*k);ctx.lineWidth=Math.max(1,w*0.3);path(0);ctx.stroke();
         if(r.hot){ctx.strokeStyle=grad([255,232,170],0.55*k);ctx.lineWidth=1;path(w*1.1);ctx.stroke();path(-w*1.1);ctx.stroke()}}
       ctx.restore()}
-    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5),broken=isBroken(q);
-    if(broken)ctx.globalAlpha=Math.sin(time*31)+Math.sin(time*13.7)>1.3?0.35:0.95;
+    const sx=SX(q.x),sy=SY(q.y),R=Math.max(q.r*z,5),broken=isBroken(q),rv=broken?q.rev||0:0;
+    if(broken&&rv===0)ctx.globalAlpha=Math.sin(time*31)+Math.sin(time*13.7)>1.3?0.35:0.95;
     { // energy is shown as glow: bigger and brighter with more energy, gold while in use, gone when empty
       const ek=clamp(q.energy/E_MAX,0,1),ready=q.energy>=GLIDE_MIN||q.gliding;
       if(broken){ // a weak, sputtering light so the broken ball can still be spotted
         const h=Math.max(R,10)*3.2,gg=ctx.createRadialGradient(sx,sy,R*0.5,sx,sy,h);
-        gg.addColorStop(0,css(col,0.4));gg.addColorStop(1,css(col,0));
-        ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,h,0,TAU);ctx.fill();ctx.restore()}
+        gg.addColorStop(0,css(col,0.4*(1-rv)));gg.addColorStop(1,css(col,0));
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.beginPath();ctx.arc(sx,sy,h,0,TAU);ctx.fill();
+        if(rv>0){ // reviving: a bloom that grows, and rings of light pulling in toward the ball
+          const Rg=Math.max(R,10),bl=Rg*(2+5*rv),b2=ctx.createRadialGradient(sx,sy,0,sx,sy,bl);
+          b2.addColorStop(0,css(mix(col,[255,255,255],0.5),0.55*rv));b2.addColorStop(1,css(col,0));ctx.fillStyle=b2;ctx.beginPath();ctx.arc(sx,sy,bl,0,TAU);ctx.fill();
+          ctx.lineWidth=Math.max(1.5,Rg*0.18);
+          for(let j=0;j<3;j++){const ph=(rv*2.6+j/3)%1,rr=Rg*(1.3+7*(1-ph));ctx.strokeStyle=css(mix(col,[255,255,255],0.3),0.75*ph);ctx.beginPath();ctx.arc(sx,sy,rr,0,TAU);ctx.stroke()}}
+        ctx.restore()}
       if(ready){
         // a calm light: a hot white centre and a soft halo that breathes slowly.
         // both brighten with energy; gold and a touch livelier while boosting or gliding
@@ -1549,7 +1680,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.restore()}
       if(q.emptyT>0){ctx.strokeStyle=css([255,120,120],q.emptyT*1.6);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*(1.9-q.emptyT),0,TAU);ctx.stroke()}
     }
-    const dim=q.energy>=GLIDE_MIN||q.gliding?1:0.45,bc=broken?mix(col,[80,82,96],0.7):dim<1?mix(col,[70,74,92],0.5):col; // out of energy: a darker ball
+    const dim=q.energy>=GLIDE_MIN||q.gliding?1:0.45,bc=broken?mix(col,[80,82,96],0.7*(1-rv)):dim<1?mix(col,[70,74,92],0.5):col; // out of energy: a darker ball
     if(q.gliding&&!q.grounded){
       ctx.save();ctx.translate(sx,sy);ctx.rotate(-Math.atan2(q.vy,q.vx));const u=R/14;
       ctx.fillStyle=css(bc);ctx.beginPath();ctx.moveTo(22*u,0);ctx.lineTo(-14*u,-20*u);ctx.lineTo(-6*u,0);ctx.lineTo(-14*u,20*u);ctx.closePath();ctx.fill();
@@ -1557,7 +1688,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     }else{
       ctx.fillStyle=css(bc);ctx.beginPath();ctx.arc(sx,sy,R,0,TAU);ctx.fill();
       ctx.fillStyle='rgba(255,255,255,'+(0.85*dim)+')';ctx.beginPath();ctx.arc(sx-R*0.3,sy-R*0.3,R*0.35,0,TAU);ctx.fill();
-      if(broken){ctx.strokeStyle='rgba(18,20,30,.9)';ctx.lineWidth=Math.max(1.5,R*0.16);ctx.lineJoin='round'; // a crack across the broken ball
+      if(broken){ctx.strokeStyle='rgba(18,20,30,'+(0.9*(1-rv))+')';ctx.lineWidth=Math.max(1.5,R*0.16);ctx.lineJoin='round'; // a crack across the broken ball
         ctx.beginPath();ctx.moveTo(sx-R*0.75,sy-R*0.55);ctx.lineTo(sx-R*0.1,sy-R*0.1);ctx.lineTo(sx-R*0.35,sy+R*0.3);ctx.lineTo(sx+R*0.55,sy+R*0.75);ctx.stroke()}
       if(q.inp.dive>0.05){ctx.strokeStyle=css(col,q.inp.dive);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*1.6,0,TAU);ctx.stroke()}
     }
