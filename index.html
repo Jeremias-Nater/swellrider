@@ -38,7 +38,7 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .field{display:grid;gap:6px;font-size:14px;color:var(--muted)}
 .field input{font:600 17px var(--ui);color:var(--fg);background:#0e1120;border:1px solid #333a5a;border-radius:10px;min-height:48px;padding:10px 14px;width:100%;-webkit-user-select:text;user-select:text}
-.field input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.field input:focus-visible,.field input.focus{outline:3px solid var(--gold);outline-offset:2px}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .pc{border:2px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:2px}
 .pc .nm{font-weight:700;font-size:17px;overflow-wrap:anywhere}
@@ -235,7 +235,8 @@ let fusion=null,flash=0,pauseBy='';
 let particles=[],paused=false,time=0,state='lobby',stateT=0,levelT=0,introGo=false,startEdge=false,inputLock=false,teamScore=0,levelGathered=0,prevSide=1,banner=null,gateMsgT=0;
 const inGame=()=>state==='intro'||state==='play'||state==='win'||state==='fail';
 const viewH=()=>mode==='online'?H:H/2;
-const baseZ=()=>Math.min(viewH()/1000,W/1700);
+const VIEW_W=1700; // world units across the screen at rest, on every device
+const baseZ=()=>W/VIEW_W;
 const online=()=>mode==='online'&&!!net;
 const isAuth=()=>!online()||net.role==='host';
 
@@ -274,7 +275,9 @@ const KEYMAP=[
 const hasKey=a=>a.some(k=>keys[k]);
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'||e.code==='Escape'){e.preventDefault();const t=e.target;t.blur();
-      if(e.code==='Enter'&&t.dataset.enter&&ACT[t.dataset.enter])ACT[t.dataset.enter]()}return}
+      if(e.code==='Enter'&&t.dataset.enter&&ACT[t.dataset.enter])ACT[t.dataset.enter]()}
+    else if(e.code==='ArrowUp'||e.code==='ArrowDown'){const m=menuOpen();if(m){e.preventDefault();navMove(m,e.code==='ArrowUp'?'u':'d')}}
+    return}
   const m=menuOpen();
   if(m){handleMenuKey(e,m);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Period'].includes(e.code))e.preventDefault();
@@ -524,7 +527,8 @@ function postUpdate(dt){
     const c=p.cam,sp0=Math.hypot(p.vx,p.vy),alt0=Math.max(0,p.y-ground(p.x));
     c.sp+=(sp0-c.sp)*Math.min(1,dt*1.5);c.alt+=(alt0-c.alt)*Math.min(1,dt*(alt0>c.alt?2.5:1.2));c.g+=(ground(c.x)-c.g)*Math.min(1,dt*0.8);
     const sp=c.sp,alt=c.alt;
-    const tz=clamp(Math.min(base/(1+sp/3000),vh*0.38/(alt+150)),base*0.25,base);
+    // zooms out with speed and with height above the ground, both relative to the width only
+    const tz=clamp(base*Math.min(1/(1+sp/3000),380/(alt+150)),base*0.25,base);
     if(fusion){
       c.z+=(base*1.3-c.z)*Math.min(1,dt*2.5);c.x+=(fusion.x-c.x)*Math.min(1,dt*4);c.y+=(fusion.y-c.y)*Math.min(1,dt*4);
     }else{
@@ -639,8 +643,10 @@ async function nameOf(by){
   try{const ps=await userNS.profiles([by]);const n=(ps[by]&&ps[by].name)||'Someone';nameCache.set(by,n);return n}catch(e){return 'Someone'}
 }
 function updateOnlineAvail(){
-  const ok=!!roomNS;
+  const ok=!!roomNS,was=!$('s-online').querySelector('[data-net]').disabled;
   document.querySelectorAll('[data-net]').forEach(b=>b.disabled=!ok);
+  // once online play is ready, move the menu focus from Back to Host a game
+  if(ok&&!was&&!$('s-online').hidden){const m=$('s-online');setFocus(m,focusables(m).findIndex(x=>x.dataset.act==='host'))}
   $('online-note').textContent=!roomTried?'Connecting…'
     :ok?(netKind==='p2p'?'Your devices connect directly to each other. Works best on the same Wi-Fi.':'')
     :netKind==='p2p-lazy'?(p2pErr?'Could not load online play. Check your internet connection, then go back and try again.':'Connecting…')
@@ -829,21 +835,25 @@ function showScreen(id){
   if(id==='s-join')renderGames();
   if(id==='s-ready')renderReady();
   if(id==='s-online')updateOnlineAvail();
-  requestAnimationFrame(()=>setFocus($(id),0));
+  // menus start on their first button; the password screen starts in its text field
+  requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'?0:Math.max(0,f.findIndex(x=>x.tagName==='BUTTON')))});
 }
-const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-skip])')].filter(b=>b.offsetParent!==null);
+const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-skip]),input')].filter(b=>b.offsetParent!==null);
 function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,f.length);f.forEach((b,j)=>b.classList.toggle('focus',j===focusIdx));try{f[focusIdx].focus({preventScroll:true});f[focusIdx].scrollIntoView({block:'nearest'})}catch(e){}}
 function curFocus(m){const f=focusables(m),i=f.indexOf(document.activeElement);return i>=0?i:Math.min(focusIdx,f.length-1)}
 function navMove(m,dir){
   const f=focusables(m),i=curFocus(m);
   setFocus(m,i+(dir==='u'||dir==='l'?-1:1));
 }
-function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;el.click()}
+function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;if(el.tagName==='INPUT')el.focus();else el.click()}
 function navBack(m){if(m.id==='pause'){requestPause();return}const b=m.querySelector('[data-back]');if(b)b.click()}
 function handleMenuKey(e,m){
   const k=e.code;
   if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();navMove(m,{ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r'}[k]);return}
   if(k==='Escape'){e.preventDefault();navBack(m);return}
+  // on the password screens, just start typing: the key goes straight into the field
+  if((m.id==='s-host'||m.id==='s-pass')&&e.key&&e.key.length===1&&k!=='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    const inp=[...m.querySelectorAll('input')].find(x=>x.offsetParent);if(inp){setFocus(m,focusables(m).indexOf(inp));return}}
   if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}}
 }
 const GAMES_EMPTY=$('games-empty').textContent;
@@ -1092,7 +1102,7 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
   const col=COLORS[p.i],lv=L(),narrow=vw<640;
   ctx.textBaseline='middle';
 
-  const rx=vx+vw-16-rp,ry1=narrow?vy+(online()?132:84):vy+30,ry2=ry1+22;
+  const rx=vx+vw-16-rp,ry1=narrow?vy+72:vy+30,ry2=ry1+22;
   const o=players.find(q=>q!==p&&q.joined);
   if(o){
     const ox=SX(o.x),oy=SY(o.y),m=28;
@@ -1136,15 +1146,16 @@ function drawTouchHint(vx,vy,vw,vh){
   ctx.fillText(vw<520?'ground: boost · air: glide':'Hold the left half',vx+vw/4,y+fs*0.9);ctx.fillText('Hold the right half',vx+vw*0.75,y+fs*0.9);
   ctx.globalAlpha=1;
 }
-function drawCenter(){
+function drawCenter(){ // a small line at the very top: the gate count on gate levels, and the signal online
   if(!inGame())return;
-  const on=online(),lv=L(),w=Math.min(W-24,on?440:560),x=(W-w)/2,h=32,y=on?80:Math.floor(H/2)-h/2;
-  ctx.fillStyle='rgba(6,8,16,.88)';roundRect(x,y,w,h,10);ctx.fill();
-  ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#eef2ff';ctx.font=FONT(700,15);
-  ctx.fillText(trunc('L'+(li+1)+' · '+lv.name,w<380?18:40),x+14,y+16);
-  ctx.textAlign='right';ctx.font=FONT(600,13);let rx=x+w-14;
-  if(on&&net.rtt!=null){const r=Math.round(net.rtt);ctx.fillStyle=r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080';ctx.fillText('● '+r+' ms',rx,y+16);rx-=72}
-  if(lv.need){ctx.fillStyle=levelGathered>=lv.need?'#78ffaa':'#ffd27a';ctx.fillText('Gate '+Math.min(lv.need,levelGathered|0)+'/'+lv.need,rx,y+16)}
+  const lv=L(),bits=[];
+  if(lv.need)bits.push([levelGathered>=lv.need?'#78ffaa':'#ffd27a','Gate '+Math.min(lv.need,levelGathered|0)+'/'+lv.need]);
+  if(online()&&net.rtt!=null){const r=Math.round(net.rtt);bits.push([r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080','● '+r+' ms'])}
+  if(!bits.length)return;
+  ctx.font=FONT(600,12);ctx.textBaseline='middle';ctx.textAlign='left';ctx.globalAlpha=0.75;
+  const gap=16,ws=bits.map(b=>ctx.measureText(b[1]).width);let x=W/2-(ws.reduce((a,b)=>a+b,0)+gap*(bits.length-1))/2;
+  bits.forEach((b,i)=>{ctx.fillStyle=b[0];ctx.fillText(b[1],x,14);x+=ws[i]+gap});
+  ctx.globalAlpha=1;
 }
 function drawBanner(){
   if(!inGame())return;
@@ -1157,7 +1168,7 @@ function drawBanner(){
   lines.forEach((l,i)=>{if(state==='intro'&&i===lines.length-1){wrapped.push(l);return}
     let cur='';for(const wd of l.split(' ')){const t=cur?cur+' '+wd:wd;if(ctx.measureText(t).width>maxW&&cur){wrapped.push(cur);cur=wd}else cur=t}wrapped.push(cur)});
   lines=wrapped;
-  const w=Math.min(W-32,620),x=(W-w)/2,h=58+lines.length*28+(sub?22:0),y=online()?Math.max(124,Math.floor((H-h)/2)-40):Math.floor(H/2)-h-34;
+  const w=Math.min(W-32,620),x=(W-w)/2,h=58+lines.length*28+(sub?22:0),y=online()?Math.max(28,Math.floor((H-h)/2)-40):Math.floor(H/2)-h-34;
   ctx.fillStyle='rgba(6,8,16,.9)';roundRect(x,y,w,h,12);ctx.fill();
   ctx.textAlign='center';ctx.textBaseline='middle';let yy=y+26;
   if(sub){ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText(sub.toUpperCase(),W/2,yy);yy+=24}
