@@ -1144,10 +1144,8 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
 }
 function drawTouchHint(vx,vy,vw,vh){
   if(!usedTouch||!inGame())return;
-  const t=touchState(),mid=vx+vw/2,BOOSTCOL=[111,242,224],GRAVCOL=[255,210,122];
-  // while playing: a faint glow on the half being held, and two small reminders at the bottom
-  if(t.l){ctx.fillStyle=css(BOOSTCOL,0.07);ctx.fillRect(vx,vy,vw/2,vh)}
-  if(t.r){ctx.fillStyle=css(GRAVCOL,0.07);ctx.fillRect(mid,vy,vw/2,vh)}
+  const mid=vx+vw/2,BOOSTCOL=[111,242,224],GRAVCOL=[255,210,122];
+  // while playing: two small reminders at the bottom (no glow on the held half)
   ctx.textBaseline='alphabetic';ctx.font=FONT(700,13);ctx.fillStyle='rgba(238,242,255,.4)';
   ctx.textAlign='left';ctx.fillText('◀ BOOST',vx+16,vy+vh-18);
   ctx.textAlign='right';ctx.fillText('GRAVITY ▶',vx+vw-16,vy+vh-18);
