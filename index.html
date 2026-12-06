@@ -418,17 +418,22 @@ const SCENERY=[
   {kinds:['fire','beam','beam'],birds:0.5,beam:[140,185,255]},    // night
 ];
 const FARF=0.2,SC_CH=8500,BIRD_CH=26000,sceneCache=new Map(),birdCache=new Map();
+// rare on purpose (owner: "way more rare"): a chance per chunk, and never two close together
+const featRoll=c=>{const r=rng((c*2654435761)^(li*40503+0x51ce));r();r();return r},
+  featAt=c=>featRoll(c)()<0.09,
+  swarmRoll=c=>{const r=rng((c*2246822519)^(li*9176+0xb1d5));r();r();return r},
+  swarmAt=c=>swarmRoll(c)()<0.05*SCENERY[L().biome].birds;
 function sceneryIn(c){ // far-hill chunk c (in far-layer units): one feature or none, on a hilltop
   const key=li+':'+c;if(sceneCache.has(key))return sceneCache.get(key);
-  const r=rng((c*2654435761)^(li*40503+0x51ce));r();r();const S=SCENERY[L().biome],a=[];
-  if(r()<0.42){let fx=c*SC_CH+1500,best=-1e9;for(let i=0;i<14;i++){const x=c*SC_CH+1500+i*(SC_CH-3000)/13;if(farFn(x)>best){best=farFn(x);fx=x}}
+  const r=featRoll(c),S=SCENERY[L().biome],a=[];
+  if(r()<0.09&&!featAt(c-1)&&!featAt(c-2)&&!featAt(c-3)){let fx=c*SC_CH+1500,best=-1e9;for(let i=0;i<14;i++){const x=c*SC_CH+1500+i*(SC_CH-3000)/13;if(farFn(x)>best){best=farFn(x);fx=x}}
     a.push({kind:S.kinds[Math.floor(r()*S.kinds.length)],fx,ph:r()*TAU,s:0.85+r()*0.4})}
   if(sceneCache.size>300)sceneCache.clear();sceneCache.set(key,a);return a;
 }
 function swarmsIn(c){ // world chunk c along the ride: one swarm or none; most far away, a few closer
   const key=li+':'+c;if(birdCache.has(key))return birdCache.get(key);
-  const r=rng((c*2246822519)^(li*9176+0xb1d5));r();r();const a=[];
-  if(r()<0.34*SCENERY[L().biome].birds){const near=r()<0.22;
+  const r=swarmRoll(c),a=[];
+  if(r()<0.05*SCENERY[L().biome].birds&&!swarmAt(c-1)&&!swarmAt(c-2)&&!swarmAt(c-3)){const near=r()<0.35;
     a.push({x:c*BIRD_CH+r()*BIRD_CH,f:near?0.55:0.2+r()*0.08,near,n:near?14+Math.floor(r()*10):20+Math.floor(r()*22),ph:r()*TAU,h:near?900+r()*500:1250+r()*700})}
   if(birdCache.size>300)birdCache.clear();birdCache.set(key,a);return a;
 }
