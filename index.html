@@ -23,11 +23,25 @@
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--ui);touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;display:block;touch-action:none}
-.screen{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at center,rgba(4,5,10,.25),rgba(4,5,10,.55));
+.screen{position:fixed;inset:0;display:grid;place-items:start center;overflow:auto;background:radial-gradient(ellipse at center,rgba(4,5,10,.25),rgba(4,5,10,.55));
   padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px;width:min(460px,100%);display:grid;gap:16px;
   box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .card.wide{width:min(680px,100%)}
+/* auto margins centre the card, but unlike place-items:center they let a card taller than the screen scroll to its top */
+.screen>.card{margin:auto 0}
+/* short screens (a phone held sideways): tighter cards and buttons so menus need less scrolling */
+@media (max-height:520px){
+  .card{padding:16px 18px;gap:10px;border-radius:18px}
+  .card h2{font-size:20px}
+  .logo{font-size:clamp(28px,6vw,40px)}
+  .btn{min-height:42px;padding:8px 14px;font-size:16px;border-radius:12px}
+  .btn small{font-size:12px}
+  .levels .btn{padding:7px 12px}
+  .levels .no{width:30px;height:30px}
+  .card p,.card ul{font-size:13px}
+  .card ul{line-height:1.5}
+}
 .logo{font:700 clamp(32px,8vw,54px)/1 var(--ui);letter-spacing:.04em;margin:0;text-align:center;
   background:linear-gradient(90deg,var(--p1),#fff 50%,var(--p2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .card h2{margin:0;font-size:23px;line-height:1.15;font-weight:600;letter-spacing:.01em}
@@ -319,9 +333,9 @@ const DE={
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
   'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
-  'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 300 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 300 Energie aus Blasen gesammelt hat.',
-  'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.':
-    'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
+  'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 200 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 200 Energie aus Blasen gesammelt hat.',
+  'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 260 energy. Between the ramps the ground is easy, so keep rolling.':
+    'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 260 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
   'Grand Swell':'Riesenwellen','Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.':'Riesige Wellen. Tauch tief in jedes Tal, fahr die langen Hänge hinauf und geniess die Luft.',
   'Deep Swell':'Tiefe Dünung','Longer, deeper swells. Dive a little earlier and let them carry you further.':'Längere, tiefere Wellen. Drück etwas früher und lass dich weiter tragen.',
@@ -402,7 +416,9 @@ function fsLabels(){
     const sm=b.querySelector('small');if(sm)sm.hidden=on});
 }
 document.addEventListener('fullscreenchange',fsLabels);fsLabels();
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
+const SAFE={t:0,b:0}; // the notch / home bar insets (CSS env()), read from a hidden probe on every resize
+function resize(){const pb=document.getElementById('safe-probe');if(pb){const cs=getComputedStyle(pb);SAFE.t=parseFloat(cs.paddingTop)||0;SAFE.b=parseFloat(cs.paddingBottom)||0}
+  DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
 let lastDev=isTouch?'touch':'keys'; // the input device used last: 'touch', 'keys' or 'pad' (the pause menu shows its controls)
@@ -467,7 +483,7 @@ const LEVELS=[
  // the first moon: half gravity over big, even swells with no small bumps, so it's easy to float from crest to crest
  {id:'Moonrise',name:'Moonrise',desc:'Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.',dist:400000,time:270,biome:2,g:0.5,view:1.15,
   ground:x=>wave(x,5000,450)+wave(x,24000,140,1)},
- {id:'Gatekeeper',name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,clouds:1,shields:1,
+ {id:'Gatekeeper',name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 200 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:200,clouds:1,shields:1,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
  {id:'Restless Sea',name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
   ground:x=>seaMix(x,0)*wave(x,1400,110)+seaMix(x,1)*wave(x,3200,290,1)+seaMix(x,2)*wave(x,6400,600,2)+wave(x,21000,200,0.5)},
@@ -486,8 +502,8 @@ const LEVELS=[
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
- {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
-  orbs:1,orbLow:110,orbHigh:400,bigChance:0,skyArcs:1,
+ {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 260 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:260,clouds:1,
+  orbs:1,orbLow:110,orbHigh:400,skyArcs:1,
   ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
  {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
@@ -633,33 +649,65 @@ const midFn=x=>220*Math.sin(x*0.0012+5)+90*Math.sin(x*0.0035+2)+30*Math.sin(x*0.
 
 function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296}}
 const CH=900,CC=1600,orbCache=new Map(),cloudCache=new Map(),collected=new Set();
-// Sky Orchard: where riders fly after launching off the second ramp of a pair, measured by simulating launches at
-// entry speeds 1900-2800 from the dip between the ramps: x past the pair's centre, height above the ground at the
-// lip (the ramp top, ±1300). Four arcs, slow to fast, so most launches pass through a few big bubbles.
-const SKY_ARCS=[[1200,160],[1500,260],[1800,290],[2100,260],[2400,160],
-  [1250,230],[1600,400],[1950,480],[2300,480],[2650,400],
-  [1350,330],[1700,560],[2050,700],[2450,770],[2850,760],
-  [1500,480],[1900,750],[2300,960],[2750,1150],[3200,1280]];
+// Sky Orchard: medium and big bubbles hang only on the flights off the ramps, on the side riders fly to.
+// Owner: they were too clustered, on random things, right at the take-off; big ones belong above the launch hills.
+// skySpots rolls a ball over each ramp pair at five entry speeds (on the ground until it leaves it, then a free
+// flight, landing and rolling on) and, for every flight that rises 160 or more, hangs a bubble on the way up (past
+// 60% of its height, 250 or more from the take-off) and one at the top: big on high flights. The swells under a pair
+// change its ramps a lot (at one pair the second ramp is nearly flat), which is why the spots are simulated per pair.
+const skyCache=new Map();
+function skySpots(C,sg){
+  const key=li+':'+mode+':'+C+':'+sg;let a=skyCache.get(key);if(a)return a;a=[];
+  const g=G*L().g,dt=1/120,end=C+sg*3600,cand=[];
+  for(const v0 of [1800,2200,2600,3000,3400]){
+    // roll from the trough before the first ramp over both ramps; every flight that rises 160 or more counts
+    let x=C-sg*2600,v=v0,air=false,px=0,py=0,vx=0,vy=0,pts=[];
+    for(let i=0;i<2400&&(x-end)*sg<0;i++){
+      if(!air){const s=slope(x),c=1/Math.hypot(s,1),k=(slope(x+2)-slope(x-2))/4*c*c*c;
+        v-=g*s*sg*c*dt;if(v<=50)break;x+=sg*v*c*dt;
+        if(k<0&&v*v*-k>g*c){air=true;px=x;py=ground(x);vx=sg*v*c;vy=v*s*sg*c;pts=[]}}
+      else{vy-=g*dt;px+=vx*dt;py+=vy*dt;pts.push([px,py]);
+        if(py<ground(px)){air=false;x=px;const s=slope(x),c=1/Math.hypot(s,1);v=Math.max(0,(vx+vy*s)*c*sg)*0.9;flight(pts)}}}
+  }
+  function flight(pts){
+    if(pts.length<10)return;
+    let top=0;for(let i=1;i<pts.length;i++)if(pts[i][1]>pts[top][1])top=i;
+    const y0=pts[0][1],H=pts[top][1]-y0;if(H<160)return;
+    let up=0;for(let i=0;i<top;i++)if(pts[i][1]-y0>=H*0.6&&Math.abs(pts[i][0]-pts[0][0])>250){up=i;break}
+    if(up)cand.push([pts[up][0],pts[up][1],H>500?1:0]);
+    cand.push([pts[top][0],pts[top][1],H>650?2:1]);
+  }
+  // arcs of nearby speeds pass close together: keep a spot only if it is 320 or more from every one already kept,
+  // bigger ones first, so the bubbles spread out along the flights instead of bunching
+  cand.sort((p,q)=>q[2]-p[2]);
+  for(const p of cand)if(a.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>320))a.push(p);
+  if(skyCache.size>200)skyCache.clear();skyCache.set(key,a);return a;
+}
+// three sizes of bubble: small, medium, big (radius, energy). Owner: energy gains were too high, halved.
+const ORB_T=[{rad:9,e:2},{rad:13,e:4},{rad:19,e:8}];
+const orbOf=(id,x,y,t,ph)=>({id,x,y,t,big:t===2,rad:ORB_T[t].rad,e:ORB_T[t].e,ph});
+// which way riders travel at x: toward the middle together; alone, from the start toward the broken ball
+const travelDir=x=>mode==='solo'?startSide(1):(x<0?1:x>0?-1:0);
 function orbsIn(c){
   let a=orbCache.get(c);if(a)return a;
   if(orbCache.size>600)orbCache.clear();
   const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
   const lim=lv.dist/2+3000,n=lv.orbs??3,hi=lv.orbHigh||1300;let k=0;
-  if(lv.skyArcs){ // Sky Orchard: small bubbles low down only; the big ones hang on the launch arcs (below)
-    for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance??0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
+  if(lv.skyArcs){ // Sky Orchard: small bubbles low down only; the big ones hang above the ramps (below)
+    for(let i=0;i<n;i++){const x=c*CH+r()*CH,y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push(orbOf(c+':'+k,x,y,0,r()*6.28));k++}
   }else{
     // one even spread from just above the track up into the sky: most bubbles low, thinning out with height
-    // (u^2.6), with no gap between the track and the sky; the higher, the more often a big one.
+    // (u^2.6), with no gap between the track and the sky; the higher, the bigger they tend to be.
     // The top scales with the level's swells (orbHigh) and its gravity (half gravity flies higher).
     const top=hi*2.8/Math.sqrt(lv.g||1);
-    for(let i=0;i<n+1;i++){const x=c*CH+r()*CH,u=r()**2.6,big=r()<0.08+0.55*u,y=ground(x)+(lv.orbLow||110)+u*top;
-      if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
+    for(let i=0;i<n;i++){const x=c*CH+r()*CH,u=r()**2.6,q=r(),t=q<0.05+0.6*u?2:q<0.3+0.35*u?1:0,y=ground(x)+(lv.orbLow||110)+u*top;
+      if(Math.abs(x)<lim)a.push(orbOf(c+':'+k,x,y,t,r()*6.28));k++}
   }
-  if(lv.skyArcs){ // big bubbles along the launch arcs of the ramps, in both directions
+  if(lv.skyArcs){ // medium and big bubbles above each ramp pair, on the side riders fly to (both at the middle pair)
     const x0=c*CH,x1=x0+CH;
-    for(let C=Math.round(x0/15000)*15000-15000;C<=x1+15000;C+=15000)for(const sg of [1,-1]){const lip=ground(C+sg*1300);
-      for(const [dx,h] of SKY_ARCS){const x=C+sg*dx;if(x<x0||x>=x1||k>40||Math.abs(x)>=lim)continue;
-        a.push({id:c+':'+k,x,y:lip+h,big:true,sky:true,rad:26,ph:r()*6.28});k++}}
+    for(let C=Math.round(x0/15000)*15000-15000;C<=x1+15000;C+=15000){const td=travelDir(C);
+      for(const sg of td?[td]:[1,-1])for(const [x,y,t] of skySpots(C,sg)){if(x<x0||x>=x1||k>40||Math.abs(x)>=lim)continue;
+          a.push({...orbOf(c+':'+k,x,y,t,(x*0.37)%6.28),sky:true});k++}}
   }
   orbCache.set(c,a);return a;
 }
@@ -670,9 +718,9 @@ function shieldsIn(c){
   let a=shieldCache.get(c);if(a)return a;
   if(shieldCache.size>200)shieldCache.clear();
   const lv=L(),r=rng(Math.imul(c,1597334677)^Math.imul(li+11,7919)^0x51d0),lim=lv.dist/2-3000;a=[];
-  // rare (about one per 16000 of ground) and mostly up where the feather clouds are: 600-1600 above the hilltops
+  // rare (about one per 32000 of ground) and mostly up where the feather clouds are: 600-1600 above the hilltops
   // around (more on half gravity), so it takes a jump; only one in ten sits low near the track
-  if(lv.shields&&r()<0.32){const x=c*SHC+600+r()*(SHC-1200),low=r()<0.1;let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
+  if(lv.shields&&r()<0.16){const x=c*SHC+600+r()*(SHC-1200),low=r()<0.1;let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
     const y=low?ground(x)+250+r()*200:top+(600+r()*1000)*(lv.g<1?1/lv.g:1);
     if(Math.abs(x)<lim)a.push({id:'h'+c,x,y,ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
   shieldCache.set(c,a);return a;
@@ -730,8 +778,17 @@ function placePlayer(p){
   p.rev=0;p.shield=0;p.absorbed=0;p.ring=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.hold=p.cam.z;p.cam.zv=0;p.cam.holdT=0;p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.cam.spz=250;p.trailB=[];
 }
+// When play starts (not during the level card), each rider gets a push along the ground toward their partner,
+// strong enough to clear the first rise ahead (owner: some levels start facing a slope, so riders rolled the wrong way)
+let startPushed=false;
+function startPush(p){
+  const o=players[1-p.i],dir=Math.sign((o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x)||-startSide(p.i);
+  let h=0;for(let d=0;d<=4000;d+=50)h=Math.max(h,ground(p.x+dir*d)-ground(p.x)); // the highest point of the first stretch
+  const v=clamp(Math.sqrt(2*G*L().g*(h+200))*1.25,900,2800),s=slope(p.x),nl=Math.hypot(s,1);
+  p.vx=dir/nl*v;p.vy=dir*s/nl*v;p.face=dir;
+}
 function startLevel(i){
-  li=i;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
+  li=i;startPushed=false;skyCache.clear();CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
   levelGathered=0;levelT=0;introGo=false;startEdge=false;
   players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
@@ -925,6 +982,8 @@ function step(p,dt){
   else if(want&&!p.gliding)p.emptyT=0.35;
   p.gliding=act;
   if(act){p.energy=Math.max(0,p.energy-GLIDE_DRAIN*dt);if(!p.grounded)g=Gl*GLIDE_G*nat}
+  // the first 10% refills on its own (in about 8 s), so riders who don't know flow yet still have a little boost for a climb
+  else if(p.energy<E_MAX*0.1&&state==='play')p.energy=Math.min(E_MAX*0.1,p.energy+1.25*dt);
   p.vy-=g*dt;
   p.vx+=wind*dt;
   if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*clamp(1-Math.abs(p.vx)/BOOST_CAP,0,1)*dt; // the motes also tow you forward
@@ -947,11 +1006,11 @@ function step(p,dt){
     const nx=-s/nl,ny=1/nl,vn=p.vx*nx+p.vy*ny;
     if(vn<0){
       let clean=false;const sp=Math.hypot(p.vx,p.vy)||1;
-      // a quite bad landing with a shield: it takes the hit. Only hard ones (into the ground faster than 900) where
-      // at least 75% of the speed goes into the ground, i.e. the landing would cost a third of the speed or more
-      // (owner: it fired on decent landings; the old 45% meant only about 11% lost). The speed is kept and sent
+      // a bad landing with a shield: it takes the hit. Only hard ones (into the ground faster than 700) where at least
+      // 62% of the speed goes into the ground, i.e. the landing would cost a fifth of the speed or more (owner: 45%,
+      // about 11% lost, fired on decent landings; 75%, a third lost, waited too long). The speed is kept and sent
       // along the ground toward the partner, also when you were heading the wrong way and landed hard to brake.
-      if(p.shield&&!was&&p.airT>0.3&&-vn>900&&-vn/sp>0.75){
+      if(p.shield&&!was&&p.airT>0.3&&-vn>700&&-vn/sp>0.62){
         const o=players[1-p.i],dir=Math.sign((o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x)||p.face;
         p.vx=dir/nl*sp*0.97;p.vy=dir*s/nl*sp*0.97;p.face=dir;p.shield=0;p.absorbed=-vn;
         p.pop={text:t('Absorbed!'),t:1.3,good:true};rumble(p,0.7,160);
@@ -989,10 +1048,10 @@ function step(p,dt){
     if(collected.has(o.id))continue;
     const dx=o.x-p.x,dy=o.y-p.y,rr=o.rad+p.r+12;
     if(dx*dx+dy*dy<rr*rr){
-      collected.add(o.id);const e=o.big?15:5;
+      collected.add(o.id);const e=o.e;
       p.energy=Math.min(E_MAX,p.energy+e);levelGathered+=e;teamScore+=e;
       if(online())send({k:'orb',id:o.id,e});
-      burst(o.x,o.y,o.big?30:12,COLORS[p.i],o.big?420:260);rumble(p,o.big?.6:.25,o.big?140:50);
+      burst(o.x,o.y,[12,20,30][o.t],COLORS[p.i],[260,340,420][o.t]);rumble(p,[.25,.4,.6][o.t],[50,90,140][o.t]);
     }
   }
 }
@@ -1000,7 +1059,7 @@ function landing(p,imp,s,nl){
   const sp=Math.hypot(p.vx,p.vy)||1,vt=(p.vx+p.vy*s)/nl,ratio=imp/sp,downhill=s*vt<0;
   if(downhill&&ratio<0.42){
     p.combo=Math.min(p.combo+1,8);
-    const gain=Math.round(2+1.5*p.combo);p.energy=Math.min(E_MAX,p.energy+gain);
+    const gain=Math.round(1+0.75*p.combo); // halved (owner: too much energy overall)p.energy=Math.min(E_MAX,p.energy+gain);
     p.pop={text:(p.combo>1?'Flow ×'+p.combo:t('Smooth'))+'  +'+gain,t:1.3,good:true};
     rumble(p,0.15+p.combo*0.04,60);return true;
   }
@@ -1134,6 +1193,7 @@ function update(dt){
 let acc=0;
 function simulate(dt){
   if(state==='intro'||state==='win'||!inGame()&&state!=='lobby')return;
+  if(state==='play'&&!startPushed){startPushed=true;if(levelT<0.5)for(const p of players)if(p.joined&&(!online()||p.i===myIdx)&&!isBroken(p))startPush(p)}
   acc+=dt;
   while(acc>=STEP){
     for(const p of players)if(p.joined&&(!online()||p.i===myIdx)&&!isBroken(p))step(p,STEP);
@@ -1832,11 +1892,11 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   for(let c=Math.floor(wL/CH)-1;c<=Math.floor(wR/CH)+1;c++)for(const o of orbsIn(c)){
     if(collected.has(o.id))continue;
     const sx=SX(o.x),sy=SY(o.y+Math.sin(time*2+o.ph)*6);if(sy<vy-40||sy>vy+vh+40)continue;
-    const r=Math.max(o.rad*z,o.big?6:3.5);
+    const r=Math.max(o.rad*z,[3.5,4.8,6][o.t]);
     ctx.fillStyle=css(pal.edge,0.22);ctx.beginPath();ctx.arc(sx,sy,r*2.3,0,TAU);ctx.fill();
-    ctx.strokeStyle=o.big?'#fff':css(mix(pal.edge,[255,255,255],0.5));ctx.lineWidth=Math.max(1.5,r*0.25);
+    ctx.strokeStyle=o.t===2?'#fff':css(mix(pal.edge,[255,255,255],o.t?0.75:0.5));ctx.lineWidth=Math.max(1.5,r*0.25);
     ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
-    ctx.fillStyle=css([255,255,255],o.big?.8:.5);ctx.beginPath();ctx.arc(sx-r*.3,sy-r*.3,r*.3,0,TAU);ctx.fill();
+    ctx.fillStyle=css([255,255,255],[.5,.65,.8][o.t]);ctx.beginPath();ctx.arc(sx-r*.3,sy-r*.3,r*.3,0,TAU);ctx.fill();
   }
 
   // shield globes: an orange core in a slowly turning cage of six arcs, with a warm halo; clearly not a bubble or a ball
@@ -2021,7 +2081,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
 }
 let partnerHintOff=false,hintBtns=[];
 try{partnerHintOff=localStorage.getItem('sw-partner-hint')==='off'}catch(e){}
-function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh){
+function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh,bx0,by0){
   if(partnerHintOff||state!=='play'||levelT>10||(online()&&p.i!==myIdx))return;
   const a=clamp(levelT*3,0,1)*clamp(10-levelT,0,1);if(a<=0)return;
   const solo=mode==='solo',t1=t(solo?'Your partner’s ball is this way':'Your partner is this way'),t2=t(solo?'It’s broken: ride all the way to it':'Ride to them to finish the level'),bt=t('Don’t show again');
@@ -2029,6 +2089,8 @@ function drawPartnerHint(p,o,ax,ay,vx,vy,vw,vh){
   ctx.font=FONT(700,16);const w1=ctx.measureText(t1).width;ctx.font=FONT(500,13);const w2=ctx.measureText(t2).width,wb=ctx.measureText(bt).width;
   const w=Math.max(w1,w2,wb+24)+28,h=104,right=ax>vx+vw/2;
   let x=right?ax-24-w:ax+24,y=clamp(ay-h/2,vy+56,vy+vh-h-12);x=clamp(x,vx+8,vx+vw-w-8);
+  // never over the rider's own ball (on wide screens the card reached the middle): step above it, or below
+  if(bx0>x-40&&bx0<x+w+40&&by0>y-40&&by0<y+h+40){y=by0-h-50;if(y<vy+56)y=by0+50}
   ctx.fillStyle='rgba(6,8,16,.82)';roundRect(x,y,w,h,12);ctx.fill();
   ctx.strokeStyle=css(COLORS[o.i],0.8);ctx.lineWidth=2;roundRect(x,y,w,h,12);ctx.stroke();
   ctx.textAlign='left';ctx.fillStyle=css(COLORS[o.i]);ctx.font=FONT(700,16);ctx.fillText(t1,x+14,y+22);
@@ -2059,7 +2121,7 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
       const cx=px+dx*k,cy=py+dy*k,ang=Math.atan2(dy,dx);
       ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);ctx.fillStyle=css(COLORS[o.i]);
       ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-10);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore();
-      drawPartnerHint(p,o,cx,cy,vx,vy,vw,vh);
+      drawPartnerHint(p,o,cx,cy,vx,vy,vw,vh,SX(p.x),SY(p.y));
     }
   }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText(t('Partner not connected'),narrow?vx+vw-16:rx,ry1)}
   if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
@@ -2073,6 +2135,15 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
     const lines=[t(p.pad!=null?'RT gravity  ·  LT or A boost / glide':p.i===0?'S gravity  ·  W boost / glide':'↓ gravity  ·  ↑ boost / glide'),t('Ride toward your partner. Green landing marks keep your flow.')];
     lines.forEach((l,i)=>{const w=ctx.measureText(l).width+24;ctx.fillStyle='rgba(6,8,16,.6)';roundRect(vx+vw/2-w/2,vy+vh-70+i*28,w,24,6);ctx.fill();ctx.fillStyle='#eef2ff';ctx.fillText(l,vx+vw/2,vy+vh-58+i*28)});
     ctx.globalAlpha=1}
+  // energy as a soft bar at the bottom of the view, as well as the glow (owner: the glow alone was hard to read for
+  // new players). Dimmer below what a boost needs; a faint tick at the 10% that refills on its own.
+  if(p.joined&&!isBroken(p)&&inGame()&&(!online()||p.i===myIdx)){
+    const ek=clamp(p.energy/E_MAX,0,1),bw=Math.round(clamp(vw*0.3,110,260)),bh=6,bx=Math.round(vx+vw/2-bw/2),by=Math.round(vy+vh-(vy+vh>=H-1?SAFE.b:0)-15);
+    ctx.fillStyle='rgba(6,8,16,.42)';roundRect(bx-3,by-3,bw+6,bh+6,6);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.08)';roundRect(bx,by,bw,bh,3);ctx.fill();
+    if(ek>0){ctx.save();ctx.shadowColor=css(col,.8);ctx.shadowBlur=10;ctx.fillStyle=css(col,p.energy>=GLIDE_MIN?.9:.45);roundRect(bx,by,Math.max(bh,bw*ek),bh,3);ctx.fill();ctx.restore()}
+    ctx.fillStyle='rgba(255,255,255,.28)';ctx.fillRect(Math.round(bx+bw*0.1),by,1,bh);
+  }
 }
 let touchLabelTop=1e9; // where the split overlay's labels start (screen y), so the level card can stay clear of them
 function drawTouchHint(vx,vy,vw,vh){
@@ -2096,7 +2167,7 @@ function drawTouchHint(vx,vy,vw,vh){
   // labels sit low on the screen (the level card is higher up); in split screen they go to the top of the view
   // both labels share one size, shrunk until the longer one fits its half (German "SCHWERKRAFT" on a phone held upright)
   const L1=['»  '+t('BOOST'),t('Hold the left half')],L2=['▼  '+t('GRAVITY'),t('Hold the right half')],maxW=vw/2-24;
-  let fs=Math.round(clamp(Math.min(vw/16,vh/12),22,40)),ss=14;
+  let fs=Math.round(clamp(Math.min(vw/16,vh/15),20,40)),ss=14;
   ctx.font=FONT(700,fs);const hw=Math.max(ctx.measureText(L1[0]).width,ctx.measureText(L2[0]).width);
   if(hw>maxW-24)fs=Math.max(11,Math.floor(fs*(maxW-24)/hw));
   ctx.font=FONT(500,ss);const sw0=Math.max(ctx.measureText(L1[1]).width,ctx.measureText(L2[1]).width);
@@ -2143,7 +2214,7 @@ function drawBanner(){
   const h=34+(sub?22:0)+36+lines.length*LH+(cta?12:0)+(rows?14+rows.length*24:0)+10;
   // keep the card on screen: below the notch and the pause button / online pill, above the touch labels;
   // if it doesn't fit (a phone held sideways), it shrinks
-  const pr=$('safe-probe'),sT=parseFloat(getComputedStyle(pr).paddingTop)||0,sB=parseFloat(getComputedStyle(pr).paddingBottom)||0;
+  const sT=SAFE.t,sB=SAFE.b;
   const top=sT+(x+w>W-120?64:16),bot=Math.min(H-sB-16,touchLabelTop-10),k=clamp((bot-top)/h,0.55,1);
   const pref=online()?Math.floor((H-h)/2)-40:Math.floor(H/2)-h-34,y=Math.max(top,Math.min(pref,bot-h*k));
   ctx.save();if(k<1){ctx.translate(W/2,y);ctx.scale(k,k);ctx.translate(-W/2,-y)}
