@@ -124,6 +124,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 #ios-hint .shr{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px;color:var(--p1,#6ff2e0)}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="safe-probe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"></div>
 
 <div id="s-name" class="screen" hidden><div class="card">
   <h1 class="logo">SWELLRIDER</h1>
@@ -482,7 +483,7 @@ const LEVELS=[
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
-  orbs:1,orbLow:110,orbHigh:400,bigChance:0,skyChance:0,skyArcs:1,
+  orbs:1,orbLow:110,orbHigh:400,bigChance:0,skyArcs:1,
   ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
  {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
@@ -640,9 +641,16 @@ function orbsIn(c){
   if(orbCache.size>600)orbCache.clear();
   const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
   const lim=lv.dist/2+3000,n=lv.orbs??3,hi=lv.orbHigh||1300;let k=0;
-  for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance??0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
-  // now and then a big bubble far up in the sky, for the big jumps
-  if(r()<(lv.skyChance??0.1)){const x=c*CH+r()*CH,big=r()<0.7;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y:ground(x)+1500+r()*2600,big,rad:big?18:10,ph:r()*6.28});k++}
+  if(lv.skyArcs){ // Sky Orchard: small bubbles low down only; the big ones hang on the launch arcs (below)
+    for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance??0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
+  }else{
+    // one even spread from just above the track up into the sky: most bubbles low, thinning out with height
+    // (u^2.6), with no gap between the track and the sky; the higher, the more often a big one.
+    // The top scales with the level's swells (orbHigh) and its gravity (half gravity flies higher).
+    const top=hi*2.8/Math.sqrt(lv.g||1);
+    for(let i=0;i<n+1;i++){const x=c*CH+r()*CH,u=r()**2.6,big=r()<0.08+0.55*u,y=ground(x)+(lv.orbLow||110)+u*top;
+      if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
+  }
   if(lv.skyArcs){ // big bubbles along the launch arcs of the ramps, in both directions
     const x0=c*CH,x1=x0+CH;
     for(let C=Math.round(x0/15000)*15000-15000;C<=x1+15000;C+=15000)for(const sg of [1,-1]){const lip=ground(C+sg*1300);
@@ -2044,7 +2052,9 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
     lines.forEach((l,i)=>{const w=ctx.measureText(l).width+24;ctx.fillStyle='rgba(6,8,16,.6)';roundRect(vx+vw/2-w/2,vy+vh-70+i*28,w,24,6);ctx.fill();ctx.fillStyle='#eef2ff';ctx.fillText(l,vx+vw/2,vy+vh-58+i*28)});
     ctx.globalAlpha=1}
 }
+let touchLabelTop=1e9; // where the split overlay's labels start (screen y), so the level card can stay clear of them
 function drawTouchHint(vx,vy,vw,vh){
+  touchLabelTop=1e9;
   if(!usedTouch||!inGame())return;
   const mid=vx+vw/2,BOOSTCOL=[111,242,224],GRAVCOL=[255,210,122];
   // while playing: two small reminders at the bottom (no glow on the held half)
@@ -2064,12 +2074,12 @@ function drawTouchHint(vx,vy,vw,vh){
   // labels sit low on the screen (the level card is higher up); in split screen they go to the top of the view
   // both labels share one size, shrunk until the longer one fits its half (German "SCHWERKRAFT" on a phone held upright)
   const L1=['»  '+t('BOOST'),t('Hold the left half')],L2=['▼  '+t('GRAVITY'),t('Hold the right half')],maxW=vw/2-24;
-  let fs=Math.round(clamp(Math.min(vw/16,vh/9),22,40)),ss=14;
+  let fs=Math.round(clamp(Math.min(vw/16,vh/12),22,40)),ss=14;
   ctx.font=FONT(700,fs);const hw=Math.max(ctx.measureText(L1[0]).width,ctx.measureText(L2[0]).width);
   if(hw>maxW-24)fs=Math.max(11,Math.floor(fs*(maxW-24)/hw));
   ctx.font=FONT(500,ss);const sw0=Math.max(ctx.measureText(L1[1]).width,ctx.measureText(L2[1]).width);
   if(sw0>maxW-16)ss=Math.max(9,Math.floor(ss*(maxW-16)/sw0));
-  const bh=fs+ss+28,y0=mode==='local'?vy+16:vy+vh-46-bh;
+  const bh=fs+ss+28,y0=mode==='local'?vy+16:vy+vh-46-bh;if(mode!=='local')touchLabelTop=y0;
   const label=(cx,col,[head,sub])=>{
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font=FONT(700,fs);const tw=ctx.measureText(head).width;ctx.font=FONT(500,ss);const sw=ctx.measureText(sub).width;
@@ -2108,7 +2118,13 @@ function drawBanner(){
   lines=wrapped;
   // a soft card: translucent, rounded, a faint edge and shadow (matches the HTML menus)
   const cta=state==='intro',LH=24,w=Math.min(W-32,620),x=(W-w)/2;
-  const h=34+(sub?22:0)+36+lines.length*LH+(cta?12:0)+(rows?14+rows.length*24:0)+10,y=online()?Math.max(28,Math.floor((H-h)/2)-40):Math.floor(H/2)-h-34;
+  const h=34+(sub?22:0)+36+lines.length*LH+(cta?12:0)+(rows?14+rows.length*24:0)+10;
+  // keep the card on screen: below the notch and the pause button / online pill, above the touch labels;
+  // if it doesn't fit (a phone held sideways), it shrinks
+  const pr=$('safe-probe'),sT=parseFloat(getComputedStyle(pr).paddingTop)||0,sB=parseFloat(getComputedStyle(pr).paddingBottom)||0;
+  const top=sT+(x+w>W-120?64:16),bot=Math.min(H-sB-16,touchLabelTop-10),k=clamp((bot-top)/h,0.55,1);
+  const pref=online()?Math.floor((H-h)/2)-40:Math.floor(H/2)-h-34,y=Math.max(top,Math.min(pref,bot-h*k));
+  ctx.save();if(k<1){ctx.translate(W/2,y);ctx.scale(k,k);ctx.translate(-W/2,-y)}
   ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=40;ctx.shadowOffsetY=14;
   ctx.fillStyle='rgba(12,14,28,.84)';roundRect(x,y,w,h,22);ctx.fill();ctx.restore();
   ctx.strokeStyle='rgba(170,185,255,.13)';ctx.lineWidth=1;roundRect(x+.5,y+.5,w-1,h-1,22);ctx.stroke();
@@ -2122,6 +2138,7 @@ function drawBanner(){
       ctx.font=FONT(r.me?700:500,15);ctx.fillStyle=r.me?'#ffd27a':'rgba(238,242,255,.8)';
       ctx.textAlign='left';ctx.fillText(r.rank+'.  '+(r.solo?trunc(r.a,nw*2):trunc(r.a,nw)+' & '+trunc(r.b,nw)),x+28,yy);
       ctx.textAlign='right';ctx.fillText(fmtTime(r.t),x+w-28,yy);yy+=24}}
+  ctx.restore();
 }
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
