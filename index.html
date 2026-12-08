@@ -116,8 +116,9 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 #pbtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 /* iOS: add to Home Screen hint (only in Safari, not when opened from the Home Screen) */
-#ios-hint{z-index:60;background:rgba(4,5,10,.6)}
-#ios-hint[hidden]{display:none}
+/* Android: full screen offered on opening and on coming back to the tab */
+#ios-hint,#fs-hint{z-index:60;background:rgba(4,5,10,.6)}
+#ios-hint[hidden],#fs-hint[hidden]{display:none}
 #ios-hint ol{margin:0;padding-left:20px;font-size:15px;line-height:1.6;display:grid;gap:6px}
 #ios-hint ol small{color:var(--muted);font-size:13px}
 #ios-hint .shr{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px;color:var(--p1,#6ff2e0)}
@@ -240,8 +241,16 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <li>Open Swellrider from your Home Screen.</li>
   </ol>
   <div class="list">
-    <button class="btn primary" id="ios-ok">Got it</button>
+    <button class="btn primary" id="ios-ok" data-back>Got it</button>
     <button class="btn" id="ios-never">Don't show again</button>
+  </div>
+</div></div>
+<div id="fs-hint" class="screen" hidden><div class="card">
+  <h2>Full screen recommended</h2>
+  <p>Without the browser bars you see much more of the world ahead.</p>
+  <div class="list">
+    <button class="btn primary" id="fs-go">Full screen</button>
+    <button class="btn" id="fs-skip" data-back>Continue without full screen</button>
   </div>
 </div></div>
 
@@ -273,7 +282,8 @@ const DE={
   'On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.':'Auf iPhone und iPad nehmen die Browserleisten viel vom Bild weg. Leg Swellrider auf deinen Home-Bildschirm und starte es von dort: Es läuft im Vollbild und du siehst viel mehr von der Welt vor dir. Sehr empfohlen.',
   'Tap Share':'Tippe auf Teilen','(on newer iPhones it is in the ••• menu)':'(auf neueren iPhones im •••-Menü)',
   'Choose “Add to Home Screen”.':'Wähle „Zum Home-Bildschirm“.','Open Swellrider from your Home Screen.':'Öffne Swellrider vom Home-Bildschirm aus.',
-  'Got it':'Verstanden',"Don't show again":'Nicht mehr anzeigen',
+  'Got it':'Verstanden','Full screen recommended':'Vollbild empfohlen','Without the browser bars you see much more of the world ahead.':'Ohne die Browserleisten siehst du viel mehr von der Welt vor dir.',
+  'Continue without full screen':'Ohne Vollbild weiter',"Don't show again":'Nicht mehr anzeigen',
   'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
   'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
   'Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc, um alle Steuerungen zu sehen.',
@@ -298,8 +308,8 @@ const DE={
   'Hold gravity going downhill and let go before the climb. The dotted arc shows where you land: green keeps your speed and builds a flow chain. The boost / glide button boosts you on the ground and glides with a small push in the air. It burns energy fast, and only bubbles and smooth landings refill it. Your energy is the glow around your ball: bright and wide when full, gone when empty. When you slow to a crawl, the pull of your partner nudges you along.':
     'Halte bergab die Schwerkraft und lass vor dem Anstieg los. Der gepunktete Bogen zeigt, wo du landest: Grün hält dein Tempo und baut eine Flow-Kette auf. Die Boost-/Gleiten-Taste beschleunigt dich am Boden und lässt dich in der Luft mit einem kleinen Schub gleiten. Sie verbraucht schnell Energie, und nur Blasen und saubere Landungen füllen sie wieder auf. Deine Energie ist das Leuchten um deine Kugel: hell und weit, wenn sie voll ist, weg, wenn sie leer ist. Wirst du fast ganz langsam, zieht dich dein Partner sanft weiter.',
   // levels (the English names stay the leaderboard's keys)
-  'First Swell':'Erste Welle','Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
-    'Rollt aufeinander zu. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
+  'First Swell':'Erste Welle','Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
+    'Rollt aufeinander zu, sanft bergab. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
   'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
   'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
@@ -422,6 +432,11 @@ const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[
 const climb=pk=>x=>{let g=0,f=0;for(const [c,w,h] of pk){const e=Math.exp(-(((x-c)/w)**2));g+=h*e;f+=e}return g+wave(x,2200,280*Math.sqrt(Math.min(1,f)))};
 const BASIN_S=0.14,BASIN_R=9000; // The Basin: slope of its two sides and how round its bottom is
 const basinTilt=x=>BASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
+// First Swell: a gentle basin for an easy start (FIRST_S, far less than The Basin's slope). In single player there is no
+// partner to meet in the middle, so it's one gentle slope down to the broken ball instead, with the bottom where that ball waits.
+const FIRST_S=0.05;
+const firstTilt=x=>{if(mode==='solo'){const xb=startSide(1)*L().dist/2;return FIRST_S*(Math.sqrt((x-xb)**2+BASIN_R*BASIN_R)-BASIN_R)}
+  return FIRST_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R)};
 // a level's overall tilt (`tilt`, The Basin) also tilts the background hills, at the same angle on screen,
 // so the long descent shows in the whole picture and not only in the ground
 const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
@@ -432,8 +447,8 @@ const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(
 // Order matters: levels unlock in this order. Mods per level: clouds (feather clouds), shields (orange absorber globes),
 // both, or neither, so the levels don't all feel the same.
 const LEVELS=[
- {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
-  ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
+ {name:'First Swell',desc:'Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
+  tilt:firstTilt,soloEnd:1,ground:x=>firstTilt(x)+wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,200,2)},
  // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
  {name:'The Basin',desc:'Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.',dist:380000,time:260,biome:1,g:1,shields:1,
   tilt:basinTilt,ground:x=>basinTilt(x)+wave(x,2000,150)+wave(x,8000,170,1)+wave(x,30000,300,2)},
@@ -472,13 +487,24 @@ const LEVELS=[
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
-// levels unlock in order, saved on this device: finishing a level (in any mode) unlocks the next one
-let unlockedN=(()=>{let v=1;try{v=parseInt(localStorage.getItem('sw-unlocked'),10)||1;
-  if(v===9&&localStorage.getItem('sw-all-done')==='1'){v=10;localStorage.setItem('sw-unlocked','10');localStorage.removeItem('sw-all-done')}
-  // Moonrise went in at index 4 (Dec 2026): shift older counts by one so no level that was open gets locked
-  if(localStorage.getItem('sw-lv')!=='15'){if(v>=5)v++;localStorage.setItem('sw-lv','15');localStorage.setItem('sw-unlocked',String(v))}}catch(e){}return clamp(v,1,LEVELS.length)})();
-const isUnlocked=i=>i>=LEVELS.length||i%LEVELS.length<unlockedN;
-function unlockAfter(i){if(i%LEVELS.length===LEVELS.length-1){try{localStorage.setItem('sw-all-done','1')}catch(e){}}const n=Math.min(LEVELS.length,i>=LEVELS.length-1?LEVELS.length:i+2);if(n>unlockedN){unlockedN=n;try{localStorage.setItem('sw-unlocked',String(n))}catch(e){}}}
+// Unlocking, saved on this device: the levels this player has finished, by name (names stay the same when levels are
+// reordered or added, a count didn't). Open: the first level, every finished level and the one right after each.
+// The order before Moonrise went in, for counts saved by older versions
+const OLD_ORDER=['First Swell','The Basin','Deep Swell','The Ridge','Moonswell','Gatekeeper','Restless Sea','Gust Line','Twin Peaks','The Summit','Grand Swell','Heavy World','Sky Orchard','Long Night'];
+const doneSet=(()=>{const d=new Set();try{
+  const j=JSON.parse(localStorage.getItem('sw-done')||'null');
+  if(Array.isArray(j)){for(const n of j)if(typeof n==='string')d.add(n);return d}
+  // first start with this version: older versions kept only how many levels were open (sw-unlocked); all before the newest open one were finished
+  const v=parseInt(localStorage.getItem('sw-unlocked'),10)||1,order=localStorage.getItem('sw-lv')==='15'?LEVELS.map(l=>l.name):OLD_ORDER;
+  for(let i=0;i<Math.min(v-1,order.length);i++)d.add(order[i]);
+  if(localStorage.getItem('sw-all-done')==='1')d.add(order[order.length-1]);
+  localStorage.setItem('sw-done',JSON.stringify([...d]))}catch(e){}return d})();
+const isDone=i=>doneSet.has(LEVELS[mod(i,LEVELS.length)].name);
+const isUnlocked=i=>i>=LEVELS.length||i<=0||isDone(i)||isDone(i-1);
+const openLevels=()=>LEVELS.map((_,i)=>i).filter(isUnlocked);
+// the level to offer first: the furthest open one not finished yet (else the furthest open one)
+const newestOpen=()=>{const o=openLevels();for(let k=o.length-1;k>=0;k--)if(!isDone(o[k]))return o[k];return o[o.length-1]};
+function unlockAfter(i){const n=LEVELS[mod(i,LEVELS.length)].name;if(doneSet.has(n))return;doneSet.add(n);try{localStorage.setItem('sw-done',JSON.stringify([...doneSet]))}catch(e){}}
 function ground(x){return CUR(x)}
 // how much of the ground at x belongs to the level's landmark hills (the "peaks" in LEVELS; they are part of ground already)
 const peakAt=x=>{const p=L().peaks;if(!p)return 0;let v=0;for(const [c,w,h] of p)v+=gauss(x,c,w,h);return v};
@@ -682,7 +708,7 @@ const startSide=i=>((i+li)%2===0?-1:1);
 function placePlayer(p){
   const lv=L(),d=lv.dist/2,s=startSide(p.i);
   // single player on a level that slopes to the middle (The Basin): the broken ball waits at the bottom, not up the far side
-  const bottom=lv.tilt&&mode==='solo'&&p.i===1;
+  const bottom=lv.tilt&&!lv.soloEnd&&mode==='solo'&&p.i===1; // soloEnd: the level's own slope already leads to the far end
   p.x=bottom?s*1500:s*d;p.y=ground(p.x)+p.r*1.5;p.vx=bottom?0:-s*250;p.vy=0;p.face=-s;
   p.rev=0;p.shield=0;p.absorbed=0;p.ring=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
@@ -1429,7 +1455,7 @@ function netTick(dt){
 /* ---------- menus ---------- */
 const SCREENS=['s-name','s-title','s-levels','s-online','s-ready','s-board'];
 let focusIdx=0;
-function menuOpen(){if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
+function menuOpen(){for(const h of ['fs-hint','ios-hint'])if(!$(h).hidden)return $(h);if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
   for(const s of SCREENS)$(s).hidden=s!==id;
   updateLobbyUI();
@@ -1466,9 +1492,10 @@ const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" w
 function showLevels(forWhat){
   pickFor=forWhat;
   const box=$('levels');box.textContent='';
+  const first=newestOpen();
   LEVELS.forEach((lv,i)=>{
-    const open=i<unlockedN,done=i<unlockedN-1||unlockedN===LEVELS.length&&i===LEVELS.length-1&&localStorageDone(),fresh=open&&!done;
-    const b=document.createElement('button');b.className='btn'+(done?' done':fresh?' new on':'');b.dataset.act='pick';b.dataset.li=i;b.disabled=!open;
+    const open=isUnlocked(i),done=isDone(i),fresh=open&&!done;
+    const b=document.createElement('button');b.className='btn'+(done?' done':fresh?' new':'')+(i===first?' on':'');b.dataset.act='pick';b.dataset.li=i;b.disabled=!open;
     const no=document.createElement('span');no.className='no';if(open)no.textContent=i+1;else no.innerHTML=LOCK_SVG;
     const nm=document.createElement('span');nm.textContent=t(lv.name);
     const sm=document.createElement('small');sm.textContent=done?t('Finished'):fresh?t('New'):t('Finish Level {0} first',i);
@@ -1476,7 +1503,6 @@ function showLevels(forWhat){
   });
   showScreen('s-levels');
 }
-const localStorageDone=()=>{try{return localStorage.getItem('sw-all-done')==='1'}catch(e){return false}};
 
 /* ---------- who's online: the lobby list, play requests ---------- */
 // Everyone with a name is in the lobby room. Their presence there: nm (name), a (what they are doing),
@@ -1558,7 +1584,7 @@ async function askToPlay(peer,name){
   const id=makeId();
   try{
     const gr=await roomNS.join(await roomFor(id,''));
-    startNet(gr,id,'host',0);li=Math.max(0,unlockedN-1); // the newest unlocked level; the host can change it in the ready screen
+    startNet(gr,id,'host',0);li=newestOpen(); // the newest open level; the host can change it in the ready screen
     outReq={peer,name,c:id,t0:performance.now()};
     roomNS.presence({rq:{to:peer,c:id}}).catch(()=>{});
     toReady();
@@ -1577,7 +1603,7 @@ function declineRequest(c){
 }
 function readyStep(d){
   if(!net||net.role!=='host'||state!=='ready')return;
-  li=mod(li%LEVELS.length+d,Math.max(1,unlockedN));renderReady(); // the guest follows through the host's presence
+  const o=openLevels(),k=o.indexOf(li%LEVELS.length);li=o[mod((k<0?0:k)+d,o.length)];renderReady(); // the guest follows through the host's presence
 }
 setInterval(()=>{ // what I'm doing, for the list; and reconnecting the lobby after a failed start
   if(lobbyOn()){const a=JSON.stringify(activity());if(a!==lastAct){lastAct=a;roomNS.presence({a:JSON.parse(a)}).catch(()=>{})}}
@@ -1588,7 +1614,7 @@ function signalText(){if(!net||net.rtt==null)return t('Signal: measuring…');co
 function renderReady(){
   if(!net)return;
   $('ready-level').textContent=t('Level')+' '+(li%LEVELS.length+1)+' · '+t(L().name);
-  const host=net.role==='host',canPick=host&&unlockedN>1;
+  const host=net.role==='host',canPick=host&&openLevels().length>1;
   for(const b of $('ready-nav').querySelectorAll('.btn'))b.style.visibility=canPick?'visible':'hidden';
   $('ready-who').textContent=host?(canPick?t('You choose the level: use the arrows.'):''):t('{0} chooses the level.',net.partnerName);
   const box=$('ready-players');box.textContent='';
@@ -2022,17 +2048,24 @@ function drawTouchHint(vx,vy,vw,vh){
   ctx.fillStyle=g;ctx.fillRect(mid,vy,vw/2,vh);
   ctx.fillStyle='rgba(238,242,255,.85)';ctx.fillRect(Math.round(mid)-1,vy,2,vh); // the dividing line, top to bottom
   // labels sit low on the screen (the level card is higher up); in split screen they go to the top of the view
-  const fs=Math.round(clamp(Math.min(vw/16,vh/9),22,40)),bh=fs+42,y0=mode==='local'?vy+16:vy+vh-46-bh;
-  const label=(cx,col,title,sub,icon)=>{
+  // both labels share one size, shrunk until the longer one fits its half (German "SCHWERKRAFT" on a phone held upright)
+  const L1=['»  '+t('BOOST'),t('Hold the left half')],L2=['▼  '+t('GRAVITY'),t('Hold the right half')],maxW=vw/2-24;
+  let fs=Math.round(clamp(Math.min(vw/16,vh/9),22,40)),ss=14;
+  ctx.font=FONT(700,fs);const hw=Math.max(ctx.measureText(L1[0]).width,ctx.measureText(L2[0]).width);
+  if(hw>maxW-24)fs=Math.max(11,Math.floor(fs*(maxW-24)/hw));
+  ctx.font=FONT(500,ss);const sw0=Math.max(ctx.measureText(L1[1]).width,ctx.measureText(L2[1]).width);
+  if(sw0>maxW-16)ss=Math.max(9,Math.floor(ss*(maxW-16)/sw0));
+  const bh=fs+ss+28,y0=mode==='local'?vy+16:vy+vh-46-bh;
+  const label=(cx,col,[head,sub])=>{
     ctx.textAlign='center';ctx.textBaseline='middle';
-    const head=icon+'  '+title;ctx.font=FONT(700,fs);const tw=ctx.measureText(head).width;ctx.font=FONT(500,14);const sw=ctx.measureText(sub).width;
-    const w=Math.min(vw/2-24,Math.max(tw,sw)+36);
+    ctx.font=FONT(700,fs);const tw=ctx.measureText(head).width;ctx.font=FONT(500,ss);const sw=ctx.measureText(sub).width;
+    const w=Math.min(maxW,Math.max(tw,sw)+36);
     ctx.fillStyle='rgba(6,8,16,.6)';roundRect(cx-w/2,y0,w,bh,12);ctx.fill();
     ctx.fillStyle=css(col);ctx.font=FONT(700,fs);ctx.fillText(head,cx,y0+12+fs*0.5);
-    ctx.fillStyle='rgba(238,242,255,.9)';ctx.font=FONT(500,14);ctx.fillText(sub,cx,y0+bh-15);
+    ctx.fillStyle='rgba(238,242,255,.9)';ctx.font=FONT(500,ss);ctx.fillText(sub,cx,y0+bh-8-ss*0.5);
   };
-  label(vx+vw/4,BOOSTCOL,t('BOOST'),t('Hold the left half'),'»');
-  label(vx+vw*0.75,GRAVCOL,t('GRAVITY'),t('Hold the right half'),'▼');
+  label(vx+vw/4,BOOSTCOL,L1);
+  label(vx+vw*0.75,GRAVCOL,L2);
   ctx.restore();
 }
 function drawCenter(){ // a small line at the very top: the gate count on gate levels, and the signal online
@@ -2116,6 +2149,18 @@ function showIosHint(force){
 $('ios-ok').onclick=()=>{$('ios-hint').hidden=true};
 $('ios-never').onclick=()=>{try{localStorage.setItem('sw-ios-hint','0')}catch(e){}$('ios-hint').hidden=true};
 showIosHint();
+// Android: browsers there can go full screen, but only from a tap. Offer it when the game opens and whenever the tab
+// comes back (leaving the browser drops full screen), unless already full screen or started as an installed app.
+const IS_ANDROID=/Android/i.test(navigator.userAgent);
+function showFsHint(force){
+  if(!force&&(!IS_ANDROID||IS_STANDALONE||!document.fullscreenEnabled||document.fullscreenElement))return;
+  $('fs-hint').hidden=false;requestAnimationFrame(()=>setFocus($('fs-hint'),0));
+}
+$('fs-go').onclick=()=>{$('fs-hint').hidden=true;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
+$('fs-skip').onclick=()=>{$('fs-hint').hidden=true};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)showFsHint()});
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)$('fs-hint').hidden=true});
+showFsHint();
 requestAnimationFrame(t=>{last=t;loop(t)});
 }
 </script>
