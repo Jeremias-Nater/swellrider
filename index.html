@@ -3,6 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Swellrider</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swellrider">
+<meta name="theme-color" content="#070814">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
 <style>
 /* VOICE: night-sky arcade, calm and luminous
@@ -108,6 +115,12 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 #pbtn:hover,#pbtn:focus-visible{opacity:1}
 #pbtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
+/* iOS: add to Home Screen hint (only in Safari, not when opened from the Home Screen) */
+#ios-hint{z-index:60;background:rgba(4,5,10,.6)}
+#ios-hint[hidden]{display:none}
+#ios-hint ol{margin:0;padding-left:20px;font-size:15px;line-height:1.6;display:grid;gap:6px}
+#ios-hint ol small{color:var(--muted);font-size:13px}
+#ios-hint .shr{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px;color:var(--p1,#6ff2e0)}
 </style></head><body>
 <canvas id="c"></canvas>
 
@@ -218,6 +231,19 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <button id="pbtn" data-act="pause" aria-label="Pause" hidden></button>
 <div id="online-count" class="off" hidden><i></i><span></span></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="ios-hint" class="screen" hidden><div class="card">
+  <h2>Play in full screen</h2>
+  <p>On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.</p>
+  <ol>
+    <li><span>Tap Share</span> <svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg> <small>(on newer iPhones it is in the ••• menu)</small></li>
+    <li>Choose “Add to Home Screen”.</li>
+    <li>Open Swellrider from your Home Screen.</li>
+  </ol>
+  <div class="list">
+    <button class="btn primary" id="ios-ok">Got it</button>
+    <button class="btn" id="ios-never">Don't show again</button>
+  </div>
+</div></div>
 
 <script>
 {
@@ -243,6 +269,11 @@ const DE={
   'Local co-op':'Lokal zu zweit','Two players on this screen, split top and bottom':'Zwei Spieler an diesem Bildschirm, oben und unten geteilt',
   'Online':'Online','Each player on their own device':'Jeder Spieler am eigenen Gerät',
   'Leaderboard':'Bestenliste','The fastest times on every level':'Die schnellsten Zeiten jedes Levels',
+  'Play in full screen':'Im Vollbild spielen',
+  'On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.':'Auf iPhone und iPad nehmen die Browserleisten viel vom Bild weg. Leg Swellrider auf deinen Home-Bildschirm und starte es von dort: Es läuft im Vollbild und du siehst viel mehr von der Welt vor dir. Sehr empfohlen.',
+  'Tap Share':'Tippe auf Teilen','(on newer iPhones it is in the ••• menu)':'(auf neueren iPhones im •••-Menü)',
+  'Choose “Add to Home Screen”.':'Wähle „Zum Home-Bildschirm“.','Open Swellrider from your Home Screen.':'Öffne Swellrider vom Home-Bildschirm aus.',
+  'Got it':'Verstanden',"Don't show again":'Nicht mehr anzeigen',
   'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
   'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
   'Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc, um alle Steuerungen zu sehen.',
@@ -270,7 +301,8 @@ const DE={
   'First Swell':'Erste Welle','Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
     'Rollt aufeinander zu. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
   'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
-  'Moonswell':'Mondwelle','Half gravity, huge air. Use gravity to come down on the far side of each swell.':'Halbe Schwerkraft, riesige Sprünge. Nutz die Schwerkraft, um hinter jeder Welle wieder herunterzukommen.',
+  'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
+  'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
   'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 300 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 300 Energie aus Blasen gesammelt hat.',
@@ -410,12 +442,16 @@ const LEVELS=[
   ground:x=>wave(x,3240,270)+wave(x,13700,400,1)+wave(x,41400,540,2)},
  {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,shields:1,
   peaks:RIDGE,ground:(c=>x=>wave(x,1700,140)+wave(x,8000,180,.5)+c(x))(climb(RIDGE))},
- {name:'Moonswell',desc:'Half gravity, huge air. Use gravity to come down on the far side of each swell.',dist:420000,time:270,biome:2,g:0.5,
-  ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
+ // the first moon: half gravity over big, even swells with no small bumps, so it's easy to float from crest to crest
+ {name:'Moonrise',desc:'Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.',dist:400000,time:270,biome:2,g:0.5,view:1.15,
+  ground:x=>wave(x,5000,450)+wave(x,24000,140,1)},
  {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,clouds:1,shields:1,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
  {name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
   ground:x=>seaMix(x,0)*wave(x,1400,110)+seaMix(x,1)*wave(x,3200,290,1)+seaMix(x,2)*wave(x,6400,600,2)+wave(x,21000,200,0.5)},
+ // the moon again, later and rougher: swells of different sizes and small bumps
+ {name:'Moonswell',desc:'Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.',dist:420000,time:270,biome:2,g:0.5,shields:1,
+  ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
  {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
   wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
@@ -438,7 +474,9 @@ let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
 // levels unlock in order, saved on this device: finishing a level (in any mode) unlocks the next one
 let unlockedN=(()=>{let v=1;try{v=parseInt(localStorage.getItem('sw-unlocked'),10)||1;
-  if(v===9&&localStorage.getItem('sw-all-done')==='1'){v=10;localStorage.setItem('sw-unlocked','10');localStorage.removeItem('sw-all-done')}}catch(e){}return clamp(v,1,LEVELS.length)})();
+  if(v===9&&localStorage.getItem('sw-all-done')==='1'){v=10;localStorage.setItem('sw-unlocked','10');localStorage.removeItem('sw-all-done')}
+  // Moonrise went in at index 4 (Dec 2026): shift older counts by one so no level that was open gets locked
+  if(localStorage.getItem('sw-lv')!=='15'){if(v>=5)v++;localStorage.setItem('sw-lv','15');localStorage.setItem('sw-unlocked',String(v))}}catch(e){}return clamp(v,1,LEVELS.length)})();
 const isUnlocked=i=>i>=LEVELS.length||i%LEVELS.length<unlockedN;
 function unlockAfter(i){if(i%LEVELS.length===LEVELS.length-1){try{localStorage.setItem('sw-all-done','1')}catch(e){}}const n=Math.min(LEVELS.length,i>=LEVELS.length-1?LEVELS.length:i+2);if(n>unlockedN){unlockedN=n;try{localStorage.setItem('sw-unlocked',String(n))}catch(e){}}}
 function ground(x){return CUR(x)}
@@ -497,15 +535,16 @@ function drawScenery(vx,vy,vw,vh,cam,z,gC,pal,top){
         ctx.beginPath();ctx.arc(x+tt*90*u+Math.sin(time*0.7+i)*8*u,y-70*u-tt*260*u,(8+tt*34)*u,0,TAU);ctx.fill()}
       ctx.fillStyle=sil;ctx.beginPath();ctx.ellipse(x,y,26*u,7*u,0,0,TAU);ctx.fill();
     }else if(ft.kind==='beam'){ // a slim tower sending a pulsing beam of light straight up into the sky
-      const S=SCENERY[L().biome],bc=S.beam,pul=0.6+0.4*Math.sin(time*1.1+ph),ang=0.05*Math.sin(time*0.17+ph),th=120*u,bl=Math.max(vh*1.5,3000*u);
+      // far away: the beam is muted toward the sky colour and fades out fast, with a slight shimmer, not a hard bright line
+      const S=SCENERY[L().biome],bc=mix(S.beam,top,0.35),pul=0.6+0.4*Math.sin(time*1.1+ph),ang=0.05*Math.sin(time*0.17+ph),th=120*u,bl=3000*u;
       ctx.fillStyle=sil;ctx.beginPath();ctx.moveTo(x-20*u,y+6*u);ctx.lineTo(x-6*u,y-th);ctx.lineTo(x+6*u,y-th);ctx.lineTo(x+20*u,y+6*u);ctx.closePath();ctx.fill();
       ctx.fillRect(x-11*u,y-th-8*u,22*u,8*u);
       ctx.globalCompositeOperation='lighter';ctx.translate(x,y-th-8*u);ctx.rotate(ang);
-      for(const [w,mw,al] of [[60,16,0.12],[18,5,0.32],[6,2,0.9]]){const g=ctx.createLinearGradient(0,0,0,-bl),bw=Math.max(mw,w*u);
-        g.addColorStop(0,css(mix(bc,[255,255,255],w<10?0.6:0),al*pul));g.addColorStop(0.5,css(bc,al*pul*0.45));g.addColorStop(1,css(bc,0));
+      for(const [w,mw,al] of [[80,20,0.05],[24,7,0.1],[6,1.5,0.26]]){const g=ctx.createLinearGradient(0,0,0,-bl),bw=Math.max(mw,w*u)*(1+0.12*Math.sin(time*5.3+ph+w));
+        g.addColorStop(0,css(mix(bc,[255,255,255],w<10?0.35:0),al*pul));g.addColorStop(0.1,css(bc,al*pul*0.5));g.addColorStop(0.35,css(bc,al*pul*0.15));g.addColorStop(0.7,css(bc,al*pul*0.04));g.addColorStop(1,css(bc,0));
         ctx.fillStyle=g;ctx.fillRect(-bw/2,-bl,bw,bl)}
-      const g=ctx.createRadialGradient(0,0,0,0,0,46*u);g.addColorStop(0,css([255,255,255],0.7*pul));g.addColorStop(0.3,css(bc,0.35*pul));g.addColorStop(1,css(bc,0));
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,46*u,0,TAU);ctx.fill();
+      const g=ctx.createRadialGradient(0,0,0,0,0,40*u);g.addColorStop(0,css(mix(bc,[255,255,255],0.5),0.4*pul));g.addColorStop(0.35,css(bc,0.18*pul));g.addColorStop(1,css(bc,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,40*u,0,TAU);ctx.fill();
     }else if(ft.kind==='factory'){ // a works with a big turning gear, lit windows and a smoking chimney
       const gx=x-120*u,gy=y-78*u,R=58*u,rot=time*0.35+ph;
       ctx.globalCompositeOperation='source-over';
@@ -2066,6 +2105,17 @@ function loop(t){
 if(!IS_DESKTOP)$('local-btn').hidden=true;
 if(savedName)setNick(savedName);
 if(myName)showScreen('s-title');else showNameScreen();
+// iOS Safari has no full screen for web pages; a game started from the Home Screen gets the whole screen. Ask once per visit until dismissed for good.
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_STANDALONE=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches}catch(e){return false}})();
+function showIosHint(force){
+  let never=false;try{never=localStorage.getItem('sw-ios-hint')==='0'}catch(e){}
+  if(!force&&(!IS_IOS||IS_STANDALONE||never))return;
+  $('ios-hint').hidden=false;
+}
+$('ios-ok').onclick=()=>{$('ios-hint').hidden=true};
+$('ios-never').onclick=()=>{try{localStorage.setItem('sw-ios-hint','0')}catch(e){}$('ios-hint').hidden=true};
+showIosHint();
 requestAnimationFrame(t=>{last=t;loop(t)});
 }
 </script>
