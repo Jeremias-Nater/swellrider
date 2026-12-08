@@ -277,8 +277,11 @@ const DE={
   'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.':
     'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
-  'Grand Swell':'Riesenwellen','The swells are giants here: the rolling ground of the first level, three times the size. Long dives, long climbs, big air.':'Hier sind die Wellen Riesen: der wellige Boden des ersten Levels, dreimal so gross. Lange Abfahrten, lange Anstiege, viel Luft.',
-  'The Basin':'Das Becken','The whole world slopes down to the middle. Ride the long descent and meet at the bottom.':'Die ganze Welt fällt zur Mitte hin ab. Fahrt die lange Abfahrt hinunter und trefft euch ganz unten.',
+  'Grand Swell':'Riesenwellen','Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.':'Riesige Wellen. Tauch tief in jedes Tal, fahr die langen Hänge hinauf und geniess die Luft.',
+  'Deep Swell':'Tiefe Dünung','Longer, deeper swells. Dive a little earlier and let them carry you further.':'Längere, tiefere Wellen. Drück etwas früher und lass dich weiter tragen.',
+  'Restless Sea':'Unruhige See','Ripples, rolling swells and towering waves take turns. Change your rhythm with them.':'Kräusel, rollende Wellen und Riesenwellen wechseln sich ab. Pass deinen Rhythmus an.',
+  'The Summit':'Der Gipfel','A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.':'Ein langer Weg nach oben. Jede Welle, die du mitnimmst, bringt dich etwas höher, und ihr trefft euch oben.',
+  'The Basin':'Das Becken','Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.':'Alles fällt zur Mitte hin ab. Lass es rollen, lande sauber und trefft euch ganz unten.',
   'Long Night':'Lange Nacht','The longest crossing, in the dark. Few bubbles, so every smooth landing counts.':'Die längste Strecke, im Dunkeln. Wenige Blasen, also zählt jede saubere Landung.',
   // in the game
   'You paused the game for both of you.':'Du hast das Spiel für euch beide pausiert.','Your partner paused the game.':'Dein Partner hat das Spiel pausiert.',
@@ -332,7 +335,7 @@ const DE={
   'You choose the level: use the arrows.':'Du wählst das Level: mit den Pfeilen.','{0} chooses the level.':'{0} wählt das Level.',
   'Asked to play · waiting for an answer':'Angefragt · wartet auf Antwort','They see your request at the top right of their screen':'Die Anfrage erscheint oben rechts auf dem Bildschirm',
   'Nobody else is in this game':'Sonst ist niemand in diesem Spiel',
-  'Revived!':'Wiederbelebt!',
+  'Revived!':'Wiederbelebt!','Absorbed!':'Abgefangen!','Shield':'Schild',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
 };
@@ -390,32 +393,46 @@ const basinTilt=x=>BASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
 // a level's overall tilt (`tilt`, The Basin) also tilts the background hills, at the same angle on screen,
 // so the long descent shows in the whole picture and not only in the ground
 const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
+// The Summit: the mirror of The Basin, the world rises to the middle, but less steeply
+const SUMMIT_S=0.04,SUMMIT_R=9000,summitTilt=x=>-SUMMIT_S*(Math.sqrt(x*x+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
+// Restless Sea: three families of swells (small, rolling, towering) that take turns along the way
+const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(x*TAU/48000+j*TAU/3))**2;t+=e;if(j===k)m=e}return m/t};
+// Order matters: levels unlock in this order. Mods per level: clouds (feather clouds), shields (orange absorber globes),
+// both, or neither, so the levels don't all feel the same.
 const LEVELS=[
  {name:'First Swell',desc:'Roll toward each other. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   ground:x=>wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,300,2)},
- {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,
+ // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
+ {name:'The Basin',desc:'Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.',dist:380000,time:260,biome:1,g:1,shields:1,
+  tilt:basinTilt,ground:x=>basinTilt(x)+wave(x,2000,150)+wave(x,8000,170,1)+wave(x,30000,300,2)},
+ // First Swell's ground at 1.8 times the size
+ {name:'Deep Swell',desc:'Longer, deeper swells. Dive a little earlier and let them carry you further.',dist:390000,time:280,biome:3,g:1,clouds:1,view:1.15,orbHigh:1600,
+  ground:x=>wave(x,3240,270)+wave(x,13700,400,1)+wave(x,41400,540,2)},
+ {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,shields:1,
   peaks:RIDGE,ground:(c=>x=>wave(x,1700,140)+wave(x,8000,180,.5)+c(x))(climb(RIDGE))},
  {name:'Moonswell',desc:'Half gravity, huge air. Use gravity to come down on the far side of each swell.',dist:420000,time:270,biome:2,g:0.5,
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
- {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,
-  wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
- {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,
-  peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
- {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,
+ {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,clouds:1,shields:1,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
- {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,
-  orbs:5,orbLow:300,orbHigh:1500,bigChance:0.45,
-  ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
- {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,
-  ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
- {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,
-  ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
+ {name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
+  ground:x=>seaMix(x,0)*wave(x,1400,110)+seaMix(x,1)*wave(x,3200,290,1)+seaMix(x,2)*wave(x,6400,600,2)+wave(x,21000,200,0.5)},
+ {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
+  wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
+ {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
+  peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
+ // the mirror of The Basin: uphill all the way to the middle, gentler, with swells big enough to pump up
+ {name:'The Summit',desc:'A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.',dist:380000,time:300,biome:4,g:1,clouds:1,
+  tilt:summitTilt,ground:x=>summitTilt(x)+wave(x,2200,230)+wave(x,8000,170,1)},
  // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
- {name:'Grand Swell',desc:'The swells are giants here: the rolling ground of the first level, three times the size. Long dives, long climbs, big air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,
+ {name:'Grand Swell',desc:'Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
- // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
- {name:'The Basin',desc:'The whole world slopes down to the middle. Ride the long descent and meet at the bottom.',dist:380000,time:260,biome:1,g:1,
-  tilt:basinTilt,ground:x=>basinTilt(x)+wave(x,2000,150)+wave(x,8000,170,1)+wave(x,30000,300,2)},
+ {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
+  ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
+ {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
+  orbs:1,orbLow:110,orbHigh:400,bigChance:0,skyChance:0,skyArcs:1,
+  ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
+ {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
+  ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
@@ -544,13 +561,39 @@ const midFn=x=>220*Math.sin(x*0.0012+5)+90*Math.sin(x*0.0035+2)+30*Math.sin(x*0.
 
 function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296}}
 const CH=900,CC=1600,orbCache=new Map(),cloudCache=new Map(),collected=new Set();
+// Sky Orchard: where riders fly after launching off the second ramp of a pair, measured by simulating launches at
+// entry speeds 1900-2800 from the dip between the ramps: x past the pair's centre, height above the ground at the
+// lip (the ramp top, ±1300). Four arcs, slow to fast, so most launches pass through a few big bubbles.
+const SKY_ARCS=[[1200,160],[1500,260],[1800,290],[2100,260],[2400,160],
+  [1250,230],[1600,400],[1950,480],[2300,480],[2650,400],
+  [1350,330],[1700,560],[2050,700],[2450,770],[2850,760],
+  [1500,480],[1900,750],[2300,960],[2750,1150],[3200,1280]];
 function orbsIn(c){
   let a=orbCache.get(c);if(a)return a;
   if(orbCache.size>600)orbCache.clear();
   const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
-  const lim=lv.dist/2+3000,n=lv.orbs||3,hi=lv.orbHigh||1300;
-  for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance||0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+i,x,y,big,rad:big?18:10,ph:r()*6.28})}
+  const lim=lv.dist/2+3000,n=lv.orbs??3,hi=lv.orbHigh||1300;let k=0;
+  for(let i=0;i<n;i++){const x=c*CH+r()*CH,big=r()<(lv.bigChance??0.08),y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y,big,rad:big?18:10,ph:r()*6.28});k++}
+  // now and then a big bubble far up in the sky, for the big jumps
+  if(r()<(lv.skyChance??0.1)){const x=c*CH+r()*CH,big=r()<0.7;if(Math.abs(x)<lim)a.push({id:c+':'+k,x,y:ground(x)+1500+r()*2600,big,rad:big?18:10,ph:r()*6.28});k++}
+  if(lv.skyArcs){ // big bubbles along the launch arcs of the ramps, in both directions
+    const x0=c*CH,x1=x0+CH;
+    for(let C=Math.round(x0/15000)*15000-15000;C<=x1+15000;C+=15000)for(const sg of [1,-1]){const lip=ground(C+sg*1300);
+      for(const [dx,h] of SKY_ARCS){const x=C+sg*dx;if(x<x0||x>=x1||k>40||Math.abs(x)>=lim)continue;
+        a.push({id:c+':'+k,x,y:lip+h,big:true,sky:true,rad:26,ph:r()*6.28});k++}}
+  }
   orbCache.set(c,a);return a;
+}
+// shield globes (levels with `shields`): an orange globe that flies to a rider who comes near; it sits as a glowing
+// rim under the ball and takes the next bad landing for them: the speed is kept and it bursts into sparks
+const SHC=5200,SHIELDC=[255,150,52],shieldCache=new Map();
+function shieldsIn(c){
+  let a=shieldCache.get(c);if(a)return a;
+  if(shieldCache.size>200)shieldCache.clear();
+  const lv=L(),r=rng(Math.imul(c,1597334677)^Math.imul(li+11,7919)^0x51d0),lim=lv.dist/2-3000;a=[];
+  if(lv.shields&&r()<0.55){const x=c*SHC+600+r()*(SHC-1200),high=r()<0.25;
+    if(Math.abs(x)<lim)a.push({id:'h'+c,x,y:ground(x)+(high?1600+r()*1600:180+r()*300),ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
+  shieldCache.set(c,a);return a;
 }
 // feather clouds: drifting clouds of light motes high in the sky. flying through one makes motes stick to the ball:
 // natural gravity gets weaker for a while, and holding gravity gets a bit stronger to make up for it.
@@ -560,10 +603,10 @@ function feathersIn(c){
   let a=featherCache.get(c);if(a)return a;
   if(featherCache.size>200)featherCache.clear();
   const lv=L(),r=rng(Math.imul(c,2246822519)^Math.imul(li+3,6151)^0xfe47),lim=lv.dist/2-4000;a=[];
-  if(r()<0.85){
+  if(lv.clouds&&r()<0.85){
     const x=c*CM+800+r()*(CM-1600);let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
     const hk=lv.g<1?1/lv.g:1,low=r()<0.16,rx=650+r()*300,ry=190+r()*60;
-    const y=top+ry+(low?350+r()*200:800+r()*500)*hk; // heights are for the bottom edge
+    const sky=!low&&r()<0.3,y=top+ry+(low?350+r()*200:sky?2000+r()*1800:800+r()*500)*hk; // heights are for the bottom edge; some far up
     const pr=rng(Math.round(x)^0x5eed),puffs=Array.from({length:7},(_,i)=>{const u=(i/6*2-1)*0.78+(pr()-.5)*0.12;return[u,-(1-Math.abs(u))*(0.25+pr()*0.35),(0.42+pr()*0.18)*(1-Math.abs(u)*0.45)]});
     if(Math.abs(x)<lim)a.push({x,y,rx,ry,puffs,ph:r()*TAU,motes:Array.from({length:70},()=>[r()*TAU,Math.sqrt(r()),0.4+r()*0.9,r()*TAU])});
   }
@@ -591,7 +634,7 @@ const viewH=()=>mode==='online'||mode==='solo'?H:H/2;
 const isBroken=p=>mode==='solo'&&p.i===1&&!(p.rev>=1); // single player: the partner's ball doesn't move, until you reach it and revive it
 const REVIVE_T=1.4;
 const VIEW_W=2100; // world units across the screen at rest, on every device
-const baseZ=()=>W/VIEW_W;
+const baseZ=()=>W/(VIEW_W*(L().view||1)); // levels with bigger swells show more of the world (`view`)
 const online=()=>mode==='online'&&!!net;
 const isAuth=()=>!online()||net.role==='host';
 
@@ -602,11 +645,11 @@ function placePlayer(p){
   // single player on a level that slopes to the middle (The Basin): the broken ball waits at the bottom, not up the far side
   const bottom=lv.tilt&&mode==='solo'&&p.i===1;
   p.x=bottom?s*1500:s*d;p.y=ground(p.x)+p.r*1.5;p.vx=bottom?0:-s*250;p.vy=0;p.face=-s;
-  p.rev=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
+  p.rev=0;p.shield=0;p.absorbed=0;p.ring=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
 }
 function startLevel(i){
-  li=i;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
+  li=i;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
   levelGathered=0;levelT=0;introGo=false;startEdge=false;
   players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
@@ -746,6 +789,12 @@ function updateAlly(p,dt){
   const ex=a.x-p.x,ey=a.y-p.y,e=Math.hypot(ex,ey);if(e>900){a.x=p.x+ex/e*900;a.y=p.y+ey/e*900}
   a.trail.push(a.x,a.y);if(a.trail.length>28)a.trail.splice(0,2);
 }
+function absorbFx(p,imp){
+  const k=clamp((imp-400)/2000,0.4,1);
+  spray(p.x,p.y-p.r,Math.round(50+70*k),SHIELDC,Math.max(900,imp)*(0.5+0.3*k),6+5*k);
+  spray(p.x,p.y-p.r,Math.round(20+30*k),[255,236,200],Math.max(900,imp)*(0.4+0.2*k),4+4*k);
+  burst(p.x,p.y,30,SHIELDC,520);p.shake=Math.max(p.shake||0,3+5*k);p.ring=0.5;
+}
 function rumble(p,strength,ms){
   if(p.pad==null||(online()&&p.i!==myIdx))return;
   try{const g=getPads()[p.pad],a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{duration:ms,strongMagnitude:clamp(strength,0,1),weakMagnitude:clamp(strength*0.7,0,1)}).catch(()=>{})}catch(e){}
@@ -811,10 +860,19 @@ function step(p,dt){
     if(p.y-p.r*nl<gy)p.y=gy+p.r*nl;
     const nx=-s/nl,ny=1/nl,vn=p.vx*nx+p.vy*ny;
     if(vn<0){
-      let clean=false;
-      if(!was&&p.airT>0.3)clean=landing(p,-vn,s,nl);
-      p.impact=Math.max(p.impact,-vn);p.vx-=vn*nx;p.vy-=vn*ny;
-      if(clean){p.vx*=1.05;p.vy*=1.05}
+      let clean=false;const sp=Math.hypot(p.vx,p.vy)||1;
+      // a bad landing (hard, and a big part of the speed going into the ground) with a shield: it takes the hit.
+      // the speed is kept, turned along the ground; small bumps don't use it up
+      if(p.shield&&!was&&p.airT>0.3&&-vn>550&&-vn/sp>0.45){
+        let tx=p.vx-vn*nx,ty=p.vy-vn*ny,tl=Math.hypot(tx,ty);
+        if(tl<60){tx=p.face/nl;ty=p.face*s/nl;tl=1}
+        p.vx=tx/tl*sp*0.97;p.vy=ty/tl*sp*0.97;p.shield=0;p.absorbed=-vn;
+        p.pop={text:t('Absorbed!'),t:1.3,good:true};rumble(p,0.7,160);
+      }else{
+        if(!was&&p.airT>0.3)clean=landing(p,-vn,s,nl);
+        p.impact=Math.max(p.impact,-vn);p.vx-=vn*nx;p.vy-=vn*ny;
+        if(clean){p.vx*=1.05;p.vy*=1.05}
+      }
     }
     p.grounded=true;p.airT=0;
     const f=1-(inp.dive?0.01:0.05)*dt;p.vx*=f;p.vy*=f;
@@ -825,6 +883,20 @@ function step(p,dt){
   for(let k=cm-1;k<=cm+1;k++)for(const fc of feathersIn(k)){const u=(p.x-fc.x)/fc.rx,v=(p.y-fc.y)/fc.ry;if(u*u+v*v<1)inCloud=true}
   if(inCloud){if(fe<0.3&&state==='play')p.pop={text:t('Featherlight'),t:1.3,good:true,feather:true};p.feather=Math.min(1,fe+3.5*dt)}
   else if(fe>0)p.feather=Math.max(0,fe-dt/FEATHER_TIME*(p.grounded?1.6:1));
+  // shield globes: drawn to a rider without one who comes near, then taken
+  const hc=Math.floor(p.x/SHC);
+  for(let k=hc-1;k<=hc+1;k++)for(const o of shieldsIn(k)){
+    if(collected.has(o.id))continue;
+    const ox=o.x+o.dx,oy=o.y+o.dy,ddx=p.x-ox,ddy=p.y-oy,d=Math.hypot(ddx,ddy)||1;
+    if(!p.shield&&d<560)o.pull=true;
+    if(o.pull&&!p.shield){const v=Math.max(700,Math.hypot(p.vx,p.vy)+500);o.vx+=(ddx/d*v-o.vx)*Math.min(1,dt*8);o.vy+=(ddy/d*v-o.vy)*Math.min(1,dt*8);o.dx+=o.vx*dt;o.dy+=o.vy*dt}
+    else if(o.pull){o.vx*=1-dt*2;o.vy*=1-dt*2;o.dx+=o.vx*dt;o.dy+=o.vy*dt}
+    if(!p.shield&&d<p.r+24){
+      collected.add(o.id);p.shield=1;p.pop={text:t('Shield'),t:1.2,good:true};
+      if(online())send({k:'shield',id:o.id});
+      burst(ox,oy,26,SHIELDC,360);rumble(p,0.35,80);
+    }
+  }
   const c=Math.floor(p.x/CH);
   for(let k=c-1;k<=c+1;k++)for(const o of orbsIn(k)){
     if(collected.has(o.id))continue;
@@ -994,6 +1066,8 @@ function postUpdate(dt){
       spray(p.x,p.y-p.r,Math.round(26+64*k),edge,p.impact*(0.45+0.25*k),5+5*k);
       spray(p.x,p.y-p.r,Math.round(8+24*k),mix(edge,[255,255,255],0.75),p.impact*(0.35+0.2*k),4+4*k);
       p.shake=Math.max(p.shake||0,2+7*k);rumble(p,p.impact/2600,120)}
+    if(p.absorbed>0){absorbFx(p,p.absorbed);p.absorbed=0}
+    if(p.ring>0)p.ring=Math.max(0,p.ring-dt);
     p.shake=Math.max(0,(p.shake||0)-dt*(10+(p.shake||0)*4));
     p.impact=0;
     if(p.gliding){ // gold sparks behind the rider while the energy button is on
@@ -1010,14 +1084,29 @@ function postUpdate(dt){
     c.sp+=(sp0-c.sp)*Math.min(1,dt*1.5);c.alt+=(alt0-c.alt)*Math.min(1,dt*(alt0>c.alt?2.5:1.2));c.g+=(ground(c.x)-c.g)*Math.min(1,dt*0.8);
     const sp=c.sp,alt=c.alt;
     // zooms out with speed and with height above the ground, both relative to the width only
-    const tz=clamp(base*Math.min(1/(1+sp/3000),380/(alt+150)),base*0.25,base);
+    let tz=clamp(base*Math.min(1/(1+sp/3000),380/(alt+150)),base*0.25,base),tx=null,ty=null;
+    // in the air: frame the ball, where it will land and a stretch of ground beyond that, so the next swells
+    // can be seen in time even after a big, high jump (the arc only uses momentum, so it doesn't jump around)
+    const pr=!p.grounded&&p.airT>0.12&&!fusion?predict(p):null;
+    if(pr&&pr.x!==null){
+      const dir=Math.sign(pr.x-p.x)||p.face,ahead=(700+Math.abs(p.vx)*0.35)*(L().view||1),ax=pr.x+dir*ahead;
+      const x0=Math.min(p.x,ax),x1=Math.max(p.x,ax),gA=ground(ax),y0=Math.min(p.y,pr.y,gA)-160,y1=Math.max(p.y,pr.y,gA)+260;
+      const fit=Math.min(W/((x1-x0)+500),vh/((y1-y0)+300));
+      if(fit<tz){tz=clamp(fit,base*0.18,base);tx=(x0+x1)/2;ty=(y0+y1)/2}
+    }
+    c.air=clamp((c.air||0)+(tx!==null?dt*2:-dt*1.5),0,1);
     if(fusion){
       c.z+=(base*1.3-c.z)*Math.min(1,dt*2.5);c.x+=(fusion.x-c.x)*Math.min(1,dt*4);c.y+=(fusion.y-c.y)*Math.min(1,dt*4);
     }else{
-      c.z+=(tz-c.z)*Math.min(1,dt*1.2);
-      const lead=clamp(p.vx*0.45,-W*0.3/c.z,W*0.3/c.z);
-      c.x+=(p.x+lead-c.x)*Math.min(1,dt*3.5);
-      c.y+=(p.y-Math.min(alt,vh*0.3/c.z)*0.5-c.y)*Math.min(1,dt*4);
+      c.z+=(tz-c.z)*Math.min(1,dt*(tz<c.z?1.6:1.2));
+      // on the ground: look ahead in the direction of travel (further at speed)
+      const lead=clamp(p.vx*0.6,-W*0.34/c.z,W*0.34/c.z);
+      let gx=p.x+lead,gy=p.y-Math.min(alt,vh*0.3/c.z)*0.5;
+      if(tx!==null){const k=c.air;gx+=(tx-gx)*k;gy+=(ty-gy)*k}
+      c.x+=(gx-c.x)*Math.min(1,dt*3.5);
+      c.y+=(gy-c.y)*Math.min(1,dt*4);
+      // the ball always stays on screen
+      const hw=W/2/c.z*0.9,hh=vh/2/c.z*0.88;c.x=clamp(c.x,p.x-hw,p.x+hw);c.y=clamp(c.y,p.y-hh,p.y+hh);
     }
     if(p.hintT>0&&state==='play')p.hintT-=dt;
     if(p.pop&&(p.pop.t-=dt)<=0)p.pop=null;
@@ -1227,7 +1316,7 @@ function toReady(){
 function hostStart(i){net.ep++;net.rd=false;startLevel(i);showScreen(null)}
 function applyResume(s){
   const me=players[myIdx];
-  me.x=num(s.x);me.y=Math.max(num(s.y),ground(me.x)+me.r);me.vx=num(s.vx);me.vy=num(s.vy);me.energy=clamp(num(s.e),0,E_MAX);me.combo=clamp(num(s.c)|0,0,8);
+  me.x=num(s.x);me.y=Math.max(num(s.y),ground(me.x)+me.r);me.vx=num(s.vx);me.vy=num(s.vy);me.energy=clamp(num(s.e),0,E_MAX);me.combo=clamp(num(s.c)|0,0,8);me.shield=s.sh?1:0;
   me.trail=[];me.trailB=[];me.cam.x=me.x;me.cam.y=me.y;
 }
 function onEv(msg){
@@ -1237,8 +1326,10 @@ function onEv(msg){
   if(d.k==='pong'){if(d.to===net.myPeer)net.rtt=performance.now()-num(d.t);return}
   if(d.k==='resume'){if(d.to===net.myPeer&&d.s&&typeof d.s==='object'){if(inGame())applyResume(d.s);else net.pendingResume=d.s}return}
   if(msg.peer!==net.partner)return;
-  if(d.k==='orb'&&typeof d.id==='string'&&/^-?\d{1,7}:\d$/.test(d.id)){
+  if(d.k==='orb'&&typeof d.id==='string'&&/^-?\d{1,7}:\d{1,2}$/.test(d.id)){
     if(!collected.has(d.id)){collected.add(d.id);if(net.role==='host'){const e=clamp(num(d.e),0,15);levelGathered+=e;teamScore+=e}}
+  }else if(d.k==='shield'&&typeof d.id==='string'&&/^h-?\d{1,7}$/.test(d.id)){
+    collected.add(d.id);
   }else if(d.k==='meet'&&net.role==='guest'&&state==='play'){
     teamScore=num(d.sc);levelT=num(d.t)||levelT;winBanner(levelT);startFusion(num(d.x),num(d.y));
   }else if(d.k==='board'&&d.lv===L().name&&Array.isArray(d.top)){
@@ -1258,7 +1349,7 @@ function applyRemote(pr,dt){
   else{q.x+=q.vx*dt;q.y+=q.vy*dt;q.x+=(tx-q.x)*0.25;q.y+=(ty-q.y)*0.25}
   q.y=Math.max(q.y,ground(q.x)+q.r*0.9);
   q.vx=num(s.vx);q.vy=num(s.vy);q.grounded=!!s.gr;q.gliding=!!s.gl;q.inp.dive=clamp(num(s.dv),0,1);
-  q.energy=clamp(num(s.e),0,E_MAX);q.combo=clamp(num(s.c)|0,0,8);q.feather=clamp(num(s.f),0,1);q.joined=true;q.airT=s.gr?0:1;
+  q.energy=clamp(num(s.e),0,E_MAX);q.combo=clamp(num(s.c)|0,0,8);q.feather=clamp(num(s.f),0,1);if(q.shield&&!s.sh&&inGame())absorbFx(q,1200);q.shield=s.sh?1:0;q.joined=true;q.airT=s.gr?0:1;
 }
 function followHost(g,at){
   if(!g||typeof g!=='object')return;
@@ -1289,7 +1380,7 @@ function netTick(dt){
     if(net.waitT<=0)toReady();
   }
   const me=players[myIdx];
-  const pat={rd:net.rd?1:0,go:state==='intro'&&introGo?(net.role==='host'?net.ep:net.seenEp):null,p:inGame()&&me.joined?{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),gr:me.grounded?1:0,gl:me.gliding?1:0,dv:Math.round(me.inp.dive*100)/100,e:Math.round(me.energy),c:me.combo,f:Math.round((me.feather||0)*100)/100}:null};
+  const pat={rd:net.rd?1:0,go:state==='intro'&&introGo?(net.role==='host'?net.ep:net.seenEp):null,p:inGame()&&me.joined?{x:Math.round(me.x),y:Math.round(me.y),vx:Math.round(me.vx),vy:Math.round(me.vy),gr:me.grounded?1:0,gl:me.gliding?1:0,dv:Math.round(me.inp.dive*100)/100,e:Math.round(me.energy),c:me.combo,f:Math.round((me.feather||0)*100)/100,sh:me.shield?1:0}:null};
   if(net.role==='host')pat.g={li,ep:net.ep,st:state,lt:Math.round(levelT*100)/100,sc:teamScore,lg:levelGathered,pz:paused?1:0,pzb:pauseBy||''};
   gr.presence(pat).catch(()=>{});
   net.pingT-=dt;if(net.pingT<=0&&pr){net.pingT=2;send({k:'ping',t:performance.now(),to:pr.peer})}
@@ -1646,6 +1737,21 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.fillStyle=css([255,255,255],o.big?.8:.5);ctx.beginPath();ctx.arc(sx-r*.3,sy-r*.3,r*.3,0,TAU);ctx.fill();
   }
 
+  // shield globes: an orange core in a slowly turning cage of six arcs, with a warm halo; clearly not a bubble or a ball
+  for(let c=Math.floor(wL/SHC)-1;c<=Math.floor(wR/SHC)+1;c++)for(const o of shieldsIn(c)){
+    if(collected.has(o.id))continue;
+    const sx=SX(o.x+o.dx),sy=SY(o.y+o.dy+(o.pull?0:Math.sin(time*1.7+o.ph)*14));if(sx<vx-80||sx>vx+vw+80||sy<vy-80||sy>vy+vh+80)continue;
+    const r=Math.max(22*z,8),pu=1+0.08*Math.sin(time*4+o.ph);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    let g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*3.4*pu);g.addColorStop(0,css(SHIELDC,0.42));g.addColorStop(0.35,css(SHIELDC,0.16));g.addColorStop(1,css(SHIELDC,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*3.4*pu,0,TAU);ctx.fill();
+    g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*0.75);g.addColorStop(0,'rgba(255,248,226,1)');g.addColorStop(0.5,css(mix(SHIELDC,[255,230,170],0.5),0.95));g.addColorStop(1,css(SHIELDC,0.5));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*0.75,0,TAU);ctx.fill();
+    ctx.lineCap='round';ctx.lineWidth=Math.max(1.6,r*0.16);ctx.strokeStyle=css(mix(SHIELDC,[255,255,255],0.25),0.95);
+    const rot=time*1.1+o.ph;for(let j=0;j<6;j++){const a=rot+j*TAU/6;ctx.beginPath();ctx.arc(sx,sy,r*pu,a,a+TAU/6*0.62);ctx.stroke()}
+    ctx.lineWidth=Math.max(1,r*0.07);ctx.strokeStyle=css(SHIELDC,0.5);ctx.beginPath();ctx.arc(sx,sy,r*1.45*pu,-rot*0.7,-rot*0.7+TAU*0.7);ctx.stroke();
+    ctx.restore()}
+
   // landing preview for this view's player
   if(p.joined&&state!=='intro'&&!opt.ghost){const pr=predict(p);
     if(pr){ctx.fillStyle=css(COLORS[p.i],.5);
@@ -1734,6 +1840,14 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       if(q.inp.dive>0.05){ctx.strokeStyle=css(col,q.inp.dive);ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,R*1.6,0,TAU);ctx.stroke()}
     }
     ctx.globalAlpha=1;
+    if(q.shield||q.ring>0){ // the shield: a glowing orange rim under the ball, where the next bad landing hits
+      const Rs=Math.max(R,6),fl=0.85+0.15*Math.sin(time*6+q.i);
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+      if(q.shield){
+        ctx.strokeStyle=css(SHIELDC,0.28*fl);ctx.lineWidth=Rs*0.9;ctx.beginPath();ctx.arc(sx,sy,Rs*1.35,0.12*Math.PI,0.88*Math.PI);ctx.stroke();
+        ctx.strokeStyle=css(mix(SHIELDC,[255,240,200],0.35),0.95*fl);ctx.lineWidth=Math.max(2,Rs*0.28);ctx.beginPath();ctx.arc(sx,sy,Rs*1.3,0.06*Math.PI,0.94*Math.PI);ctx.stroke()}
+      if(q.ring>0){const k=q.ring/0.5;ctx.strokeStyle=css(SHIELDC,k);ctx.lineWidth=Math.max(2,Rs*0.4*k);ctx.beginPath();ctx.arc(sx,sy,Rs*(1.4+5*(1-k)),0,TAU);ctx.stroke()}
+      ctx.restore()}
     if(q.feather>0.01){ // motes from a feather cloud gather in a small canopy above the ball, as if holding it up; fewer as they fall off
       const n=Math.ceil(14*q.feather),Rm=Math.max(R,10),sp=Math.hypot(q.vx,q.vy)||1;
       const cx=sx+q.face*Rm*1.1,cy=sy-Rm*2.6+q.vy/sp*Rm*0.2+Math.sin(time*1.6+q.i)*Rm*0.12; // leans ahead: it tows the ball forward
