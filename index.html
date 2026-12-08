@@ -444,67 +444,69 @@ const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
 const SUMMIT_S=0.04,SUMMIT_R=9000,summitTilt=x=>-SUMMIT_S*(Math.sqrt(x*x+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
 // Restless Sea: three families of swells (small, rolling, towering) that take turns along the way
 const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(x*TAU/48000+j*TAU/3))**2;t+=e;if(j===k)m=e}return m/t};
+// Each level has a fixed id: it keys saved progress and the leaderboard, so it must never change (the ids are the
+// names the levels had when ids came in). The name is only what players see and may change (add its German to DE).
 // Order matters: levels unlock in this order. Mods per level: clouds (feather clouds), shields (orange absorber globes),
 // both, or neither, so the levels don't all feel the same.
 const LEVELS=[
- {name:'First Swell',desc:'Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
+ {id:'First Swell',name:'First Swell',desc:'Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
   tilt:firstTilt,soloEnd:1,ground:x=>firstTilt(x)+wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,200,2)},
  // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
- {name:'The Basin',desc:'Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.',dist:380000,time:260,biome:1,g:1,shields:1,
+ {id:'The Basin',name:'The Basin',desc:'Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.',dist:380000,time:260,biome:1,g:1,shields:1,
   tilt:basinTilt,ground:x=>basinTilt(x)+wave(x,2000,150)+wave(x,8000,170,1)+wave(x,30000,300,2)},
  // First Swell's ground at 1.8 times the size
- {name:'Deep Swell',desc:'Longer, deeper swells. Dive a little earlier and let them carry you further.',dist:390000,time:280,biome:3,g:1,clouds:1,view:1.15,orbHigh:1600,
+ {id:'Deep Swell',name:'Deep Swell',desc:'Longer, deeper swells. Dive a little earlier and let them carry you further.',dist:390000,time:280,biome:3,g:1,clouds:1,view:1.15,orbHigh:1600,
   ground:x=>wave(x,3240,270)+wave(x,13700,400,1)+wave(x,41400,540,2)},
- {name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,shields:1,
+ {id:'The Ridge',name:'The Ridge',desc:'A mountain stands between you. Build speed on the dunes: only momentum gets you over.',dist:370000,time:280,biome:1,g:1,shields:1,
   peaks:RIDGE,ground:(c=>x=>wave(x,1700,140)+wave(x,8000,180,.5)+c(x))(climb(RIDGE))},
  // the first moon: half gravity over big, even swells with no small bumps, so it's easy to float from crest to crest
- {name:'Moonrise',desc:'Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.',dist:400000,time:270,biome:2,g:0.5,view:1.15,
+ {id:'Moonrise',name:'Moonrise',desc:'Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.',dist:400000,time:270,biome:2,g:0.5,view:1.15,
   ground:x=>wave(x,5000,450)+wave(x,24000,140,1)},
- {name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,clouds:1,shields:1,
+ {id:'Gatekeeper',name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 300 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:300,clouds:1,shields:1,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
- {name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
+ {id:'Restless Sea',name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
   ground:x=>seaMix(x,0)*wave(x,1400,110)+seaMix(x,1)*wave(x,3200,290,1)+seaMix(x,2)*wave(x,6400,600,2)+wave(x,21000,200,0.5)},
  // the moon again, later and rougher: swells of different sizes and small bumps
- {name:'Moonswell',desc:'Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.',dist:420000,time:270,biome:2,g:0.5,shields:1,
+ {id:'Moonswell',name:'Moonswell',desc:'Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.',dist:420000,time:270,biome:2,g:0.5,shields:1,
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
- {name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
+ {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
   wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
- {name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
+ {id:'Twin Peaks',name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
   peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
  // the mirror of The Basin: uphill all the way to the middle, gentler, with swells big enough to pump up
- {name:'The Summit',desc:'A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.',dist:380000,time:300,biome:4,g:1,clouds:1,
+ {id:'The Summit',name:'The Summit',desc:'A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.',dist:380000,time:300,biome:4,g:1,clouds:1,
   tilt:summitTilt,ground:x=>summitTilt(x)+wave(x,2200,230)+wave(x,8000,170,1)},
  // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
- {name:'Grand Swell',desc:'Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
+ {id:'Grand Swell',name:'Grand Swell',desc:'Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
- {name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
+ {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
- {name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
+ {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 380 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:1,orbLow:110,orbHigh:400,bigChance:0,skyChance:0,skyArcs:1,
   ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
- {name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
+ {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
 let li=0,CUR=LEVELS[0].ground;
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
-// Unlocking, saved on this device: the levels this player has finished, by name (names stay the same when levels are
-// reordered or added, a count didn't). Open: the first level, every finished level and the one right after each.
+// Unlocking, saved on this device: the ids of the levels this player has finished (they stay the same when levels are
+// reordered, renamed or added, a count didn't). Open: the first level, every finished level and the one right after each.
 // The order before Moonrise went in, for counts saved by older versions
 const OLD_ORDER=['First Swell','The Basin','Deep Swell','The Ridge','Moonswell','Gatekeeper','Restless Sea','Gust Line','Twin Peaks','The Summit','Grand Swell','Heavy World','Sky Orchard','Long Night'];
 const doneSet=(()=>{const d=new Set();try{
   const j=JSON.parse(localStorage.getItem('sw-done')||'null');
   if(Array.isArray(j)){for(const n of j)if(typeof n==='string')d.add(n);return d}
   // first start with this version: older versions kept only how many levels were open (sw-unlocked); all before the newest open one were finished
-  const v=parseInt(localStorage.getItem('sw-unlocked'),10)||1,order=localStorage.getItem('sw-lv')==='15'?LEVELS.map(l=>l.name):OLD_ORDER;
+  const v=parseInt(localStorage.getItem('sw-unlocked'),10)||1,order=localStorage.getItem('sw-lv')==='15'?LEVELS.map(l=>l.id):OLD_ORDER;
   for(let i=0;i<Math.min(v-1,order.length);i++)d.add(order[i]);
   if(localStorage.getItem('sw-all-done')==='1')d.add(order[order.length-1]);
   localStorage.setItem('sw-done',JSON.stringify([...d]))}catch(e){}return d})();
-const isDone=i=>doneSet.has(LEVELS[mod(i,LEVELS.length)].name);
+const isDone=i=>doneSet.has(LEVELS[mod(i,LEVELS.length)].id);
 const isUnlocked=i=>i>=LEVELS.length||i<=0||isDone(i)||isDone(i-1);
 const openLevels=()=>LEVELS.map((_,i)=>i).filter(isUnlocked);
 // the level to offer first: the furthest open one not finished yet (else the furthest open one)
 const newestOpen=()=>{const o=openLevels();for(let k=o.length-1;k>=0;k--)if(!isDone(o[k]))return o[k];return o[o.length-1]};
-function unlockAfter(i){const n=LEVELS[mod(i,LEVELS.length)].name;if(doneSet.has(n))return;doneSet.add(n);try{localStorage.setItem('sw-done',JSON.stringify([...doneSet]))}catch(e){}}
+function unlockAfter(i){const n=LEVELS[mod(i,LEVELS.length)].id;if(doneSet.has(n))return;doneSet.add(n);try{localStorage.setItem('sw-done',JSON.stringify([...doneSet]))}catch(e){}}
 function ground(x){return CUR(x)}
 // how much of the ground at x belongs to the level's landmark hills (the "peaks" in LEVELS; they are part of ground already)
 const peakAt=x=>{const p=L().peaks;if(!p)return 0;let v=0;for(const [c,w,h] of p)v+=gauss(x,c,w,h);return v};
@@ -711,7 +713,7 @@ function placePlayer(p){
   const bottom=lv.tilt&&!lv.soloEnd&&mode==='solo'&&p.i===1; // soloEnd: the level's own slope already leads to the far end
   p.x=bottom?s*1500:s*d;p.y=ground(p.x)+p.r*1.5;p.vx=bottom?0:-s*250;p.vy=0;p.face=-s;
   p.rev=0;p.shield=0;p.absorbed=0;p.ring=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
-  p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.trailB=[];
+  p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.hold=p.cam.z;p.cam.zv=0;p.cam.holdT=0;p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.cam.spz=250;p.trailB=[];
 }
 function startLevel(i){
   li=i;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
@@ -997,18 +999,18 @@ function winBanner(t){
   // the leaderboard: online, the host records the pair's time and passes the result to the guest;
   // in local co-op the screen just shows the level's best online times
   const key=li+'|'+(net?net.ep:'local');if(boardDone===key)return;boardDone=key;
-  const level=L().name;
+  const level=L().id; // the leaderboard key
   if(online()&&net.role==='host'){
     const a=myName,b=net.partnerName;
     boardPost(level,a,b,t).then(j=>{
       if(!j||!Array.isArray(j.top))return;
-      if(L().name===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b};
+      if(L().id===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b};
       send({k:'board',lv:level,top:j.top,rank:j.rank,best:j.best});
     }).catch(()=>{});
   }else if(mode==='solo'){
     const a=myName;
-    boardPost(level+' solo',a,a,t).then(j=>{if(j&&Array.isArray(j.top)&&L().name===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b:a,solo:true}}).catch(()=>{});
-  }else if(!online())boardGet(level).then(j=>{if(j&&Array.isArray(j.top)&&L().name===level&&state==='win')winBoard={top:j.top}}).catch(()=>{});
+    boardPost(level+' solo',a,a,t).then(j=>{if(j&&Array.isArray(j.top)&&L().id===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b:a,solo:true}}).catch(()=>{});
+  }else if(!online())boardGet(level).then(j=>{if(j&&Array.isArray(j.top)&&L().id===level&&state==='win')winBoard={top:j.top}}).catch(()=>{});
 }
 // ---------- leaderboard (stored by the server, see hub-worker/) ----------
 let winBoard=null,boardDone=null,boardLevel=0,boardReq=0,boardSolo=false;
@@ -1036,7 +1038,7 @@ function showBoard(){
   $('board-level').textContent=t('Level')+' '+(boardLevel+1)+' · '+t(lv.name);
   list.textContent='';$('board-msg').textContent=t('Loading…');
   for(const b of document.querySelectorAll('#board-seg .btn'))b.classList.toggle('on',(b.dataset.act==='boardsolo')===boardSolo);
-  boardGet(lv.name+(boardSolo?' solo':'')).then(j=>{
+  boardGet(lv.id+(boardSolo?' solo':'')).then(j=>{
     if(req!==boardReq)return;
     $('board-msg').textContent=j.top.length?'':t(boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.');
     const me=String(myName).toLowerCase();
@@ -1119,6 +1121,8 @@ function simulate(dt){
     acc-=STEP;
   }
 }
+// camera zoom calm-down (see the camera in postUpdate): speed smoothing for the zoom, pause after the view had to widen, how fast it lets go
+const CAMK={spd:0.4,wait:3,back:0.15,out:0.4,in:0.25}; // ...and the top speeds of zooming out and in (log scale, per second)
 function postUpdate(dt){
   const vh=viewH(),base=baseZ();
   if(fusion)updateFusion(dt);
@@ -1147,7 +1151,8 @@ function postUpdate(dt){
     // the camera works from smoothed values so quick bumps at speed don't pump the zoom or bob the background
     const c=p.cam,sp0=Math.hypot(p.vx,p.vy),alt0=Math.max(0,p.y-ground(p.x));
     c.sp+=(sp0-c.sp)*Math.min(1,dt*1.5);c.alt+=(alt0-c.alt)*Math.min(1,dt*(alt0>c.alt?2.5:1.2));c.g+=(ground(c.x)-c.g)*Math.min(1,dt*0.8);
-    const sp=c.sp,alt=c.alt;
+    c.spz=(c.spz??c.sp)+(c.sp-(c.spz??c.sp))*Math.min(1,dt*CAMK.spd); // an even slower speed for the zoom, so pumping doesn't breathe it
+    const sp=c.spz,alt=c.alt;
     // zooms out with speed and with height above the ground, both relative to the width only
     let tz=clamp(base*Math.min(1/(1+sp/3000),380/(alt+150)),base*0.25,base),tx=null,ty=null;
     // in the air: frame the ball, where it will land and a stretch of ground beyond that, so the next swells
@@ -1159,17 +1164,26 @@ function postUpdate(dt){
       const fit=Math.min(W/((x1-x0)+500),vh/((y1-y0)+300));
       if(fit<tz){tz=clamp(fit,base*0.18,base);tx=(x0+x1)/2;ty=(y0+y1)/2}
     }
-    c.air=clamp((c.air||0)+(tx!==null?dt*2:-dt*1.5),0,1);
+    // The zoom must stay calm (owner: quick zoom changes are disturbing; pulling down for a landing zoomed in and
+    // straight out again). Two layers:
+    // 1. c.hold, how far out the view needs to be: taken at once when more room is needed, but let go of slowly.
+    //    Never during a flight, and after landing only after a pause and then gently, slower the faster you go
+    //    (at speed the next jump is coming).
+    // 2. c.z follows c.hold on a soft spring in log space with a top speed, so a zoom change never starts or stops abruptly.
+    if(!(c.hold>0))c.hold=c.z;
+    if(tz<c.hold){c.hold=tz;c.holdT=CAMK.wait}
+    else if(p.grounded&&(c.holdT=(c.holdT||0)-dt)<=0){const lh=Math.log(c.hold);c.hold=Math.exp(lh+(Math.log(tz)-lh)*Math.min(1,dt*CAMK.back/(1+sp/2500)))}
+    c.air=clamp((c.air||0)+(tx!==null?dt*1.2:-dt*0.8),0,1);
     if(fusion){
-      c.z+=(base*1.3-c.z)*Math.min(1,dt*2.5);c.x+=(fusion.x-c.x)*Math.min(1,dt*4);c.y+=(fusion.y-c.y)*Math.min(1,dt*4);
+      c.z+=(base*1.3-c.z)*Math.min(1,dt*2.5);c.hold=c.z;c.zv=0;c.x+=(fusion.x-c.x)*Math.min(1,dt*4);c.y+=(fusion.y-c.y)*Math.min(1,dt*4);
     }else{
-      c.z+=(tz-c.z)*Math.min(1,dt*(tz<c.z?1.6:1.2));
+      const lz=Math.log(c.z);c.zv=clamp((c.zv||0)+((Math.log(c.hold)-lz)*3-(c.zv||0)*3.5)*dt,-CAMK.out,CAMK.in);c.z=Math.exp(lz+c.zv*dt);
       // on the ground: look ahead in the direction of travel (further at speed)
       const lead=clamp(p.vx*0.6,-W*0.34/c.z,W*0.34/c.z);
       let gx=p.x+lead,gy=p.y-Math.min(alt,vh*0.3/c.z)*0.5;
       if(tx!==null){const k=c.air;gx+=(tx-gx)*k;gy+=(ty-gy)*k}
-      c.x+=(gx-c.x)*Math.min(1,dt*3.5);
-      c.y+=(gy-c.y)*Math.min(1,dt*4);
+      c.x+=(gx-c.x)*Math.min(1,dt*3);
+      c.y+=(gy-c.y)*Math.min(1,dt*3.5);
       // the ball always stays on screen
       const hw=W/2/c.z*0.9,hh=vh/2/c.z*0.88;c.x=clamp(c.x,p.x-hw,p.x+hw);c.y=clamp(c.y,p.y-hh,p.y+hh);
     }
@@ -1397,7 +1411,7 @@ function onEv(msg){
     collected.add(d.id);
   }else if(d.k==='meet'&&net.role==='guest'&&state==='play'){
     teamScore=num(d.sc);levelT=num(d.t)||levelT;winBanner(levelT);startFusion(num(d.x),num(d.y));
-  }else if(d.k==='board'&&d.lv===L().name&&Array.isArray(d.top)){
+  }else if(d.k==='board'&&d.lv===L().id&&Array.isArray(d.top)){
     winBoard={top:cleanBoard(d.top),rank:num(d.rank)|0,best:num(d.best),a:net.partnerName,b:myName};
   }else if(d.k==='gate'&&typeof d.t==='string'){
     players[myIdx].pop={text:Number.isFinite(d.g)&&Number.isFinite(d.n)?t('Gate closed: {0} / {1}',d.g|0,d.n|0):d.t.slice(0,40),t:2.5,good:false}; // numbers, so each side reads it in its own language
