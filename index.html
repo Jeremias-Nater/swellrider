@@ -121,6 +121,8 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 #ios-hint[hidden],#fs-hint[hidden]{display:none}
 #ios-hint ol{margin:0;padding-left:20px;font-size:15px;line-height:1.6;display:grid;gap:6px}
 #ios-hint ol small{color:var(--muted);font-size:13px}
+.btn.update{border-color:rgba(255,210,122,.45);background:rgba(255,210,122,.1);color:#ffe3a6}
+.btn.update[hidden]{display:none}
 #ios-hint .shr{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px;color:var(--p1,#6ff2e0)}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -141,6 +143,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
   <div class="who">Riding as <b id="me-name"></b><button class="btn chip" data-act="rename">Change</button></div>
   <div class="list">
+    <button class="btn update" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same players as everyone else</small></button>
     <button class="btn primary" data-act="online">Online<small>See who's online and ask them to play</small></button>
     <button class="btn" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
     <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
@@ -148,7 +151,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
-  <p>Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.</p>
+  <p>Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.</p>
 </div></div>
 
 <div id="s-levels" class="screen" hidden><div class="card wide">
@@ -164,7 +167,6 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <p id="people-empty" hidden>Nobody else is online right now. Send a friend the link.</p>
   <p id="online-note" class="msg">Connecting…</p>
   <div class="list"><button class="btn" data-act="back" data-to="s-title" data-back>Back</button></div>
-  <button class="btn primary" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same players as everyone else</small></button>
 </div></div>
 
 <div id="s-board" class="screen" hidden><div class="card">
@@ -215,19 +217,20 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   </div>
   <p id="hostonly-note" hidden>Only the host can restart or skip a level.</p>
   <div class="players">
-    <div><h3>Controller</h3><ul>
+    <div data-dev="pad"><h3>Controller</h3><ul>
       <li><kbd>RT</kbd> gravity</li>
       <li><kbd>LT</kbd>, <kbd>A</kbd> or <kbd>B</kbd> boost / glide</li>
       <li><kbd>View</kbd> restart · <kbd>Menu</kbd> pause</li></ul></div>
-    <div><h3>Keyboard</h3><ul>
+    <div data-dev="keys"><h3>Keyboard</h3><ul>
       <li><kbd>S</kbd> gravity · <kbd>W</kbd> boost / glide</li>
-      <li>Local P2: <kbd>↓</kbd> gravity · <kbd>↑</kbd> boost / glide</li>
+      <li id="keys-p2">Local P2: <kbd>↓</kbd> gravity · <kbd>↑</kbd> boost / glide</li>
       <li><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</li></ul></div>
-    <div><h3>Touch</h3><ul>
+    <div data-dev="touch"><h3>Touch</h3><ul>
       <li>Hold the left half to boost / glide</li>
       <li>Hold the right half for gravity</li></ul></div>
   </div>
-  <p>Hold gravity going downhill and let go before the climb. The dotted arc shows where you land: green keeps your speed and builds a flow chain. The boost / glide button boosts you on the ground and glides with a small push in the air. It burns energy fast, and only bubbles and smooth landings refill it. Your energy is the glow around your ball: bright and wide when full, gone when empty. When you slow to a crawl, the pull of your partner nudges you along.</p>
+  <button class="btn" data-act="guide" id="guide-btn">How to play</button>
+  <p id="guide" hidden>Hold gravity going downhill and let go before the climb. The dotted arc shows where you land: green keeps your speed and builds a flow chain. The boost / glide button boosts you on the ground and glides with a small push in the air. It burns energy fast, and only bubbles and smooth landings refill it. Your energy is the glow around your ball: bright and wide when full, gone when empty. When you slow to a crawl, the pull of your partner nudges you along.</p>
 </div></div>
 
 <button id="pbtn" data-act="pause" aria-label="Pause" hidden></button>
@@ -287,11 +290,11 @@ const DE={
   'Continue without full screen':'Ohne Vollbild weiter',"Don't show again":'Nicht mehr anzeigen',
   'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
   'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
-  'Controller, keyboard or touch. Press Menu or Esc in a game to see all controls.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc, um alle Steuerungen zu sehen.',
+  'Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc für die Steuerung und die Anleitung.',
   'One player hosts, the other opens this same link and joins.':'Einer eröffnet ein Spiel, der andere öffnet denselben Link und tritt bei.',
   'Host a game':'Spiel eröffnen','Open a game and wait for your partner':'Eröffne ein Spiel und warte auf deinen Partner',
   'Join a game':'Spiel beitreten','Pick an open game from the list':'Wähl ein offenes Spiel aus der Liste',
-  'Connecting…':'Verbinde…','A newer version is out':'Eine neuere Version ist da',
+  'Connecting…':'Verbinde…','How to play':'Anleitung','A newer version is out':'Eine neuere Version ist da',
   'Reload to see the same open games as everyone else':'Neu laden, um dieselben offenen Spiele wie alle anderen zu sehen',
   'Pairs':'Paare','Previous level':'Vorheriges Level','Next level':'Nächstes Level',
   'Password (optional)':'Passwort (optional)','Leave empty for an open game':'Leer lassen für ein offenes Spiel',
@@ -402,6 +405,7 @@ document.addEventListener('fullscreenchange',fsLabels);fsLabels();
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
+let lastDev=isTouch?'touch':'keys'; // the input device used last: 'touch', 'keys' or 'pad' (the pause menu shows its controls)
 // local co-op needs a big screen and a keyboard or controllers: desktop only (a mouse or touchpad as the main pointer, not a phone or tablet)
 const IS_DESKTOP=(()=>{try{return matchMedia('(pointer: fine)').matches&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}catch(e){return true}})();
 addEventListener('resize',resize);resize();
@@ -661,13 +665,16 @@ function orbsIn(c){
 }
 // shield globes (levels with `shields`): an orange globe that flies to a rider who comes near; it sits as a glowing
 // rim under the ball and takes the next bad landing for them: the speed is kept and it bursts into sparks
-const SHC=5200,SHIELDC=[255,150,52],shieldCache=new Map();
+const SHC=5200,SHIELDC=[255,150,52],SHIELD_PULL=950,shieldCache=new Map(); // SHIELD_PULL: inside this distance the globe flies to the rider (shown as a ring)
 function shieldsIn(c){
   let a=shieldCache.get(c);if(a)return a;
   if(shieldCache.size>200)shieldCache.clear();
   const lv=L(),r=rng(Math.imul(c,1597334677)^Math.imul(li+11,7919)^0x51d0),lim=lv.dist/2-3000;a=[];
-  if(lv.shields&&r()<0.55){const x=c*SHC+600+r()*(SHC-1200),high=r()<0.25;
-    if(Math.abs(x)<lim)a.push({id:'h'+c,x,y:ground(x)+(high?1600+r()*1600:180+r()*300),ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
+  // rare (about one per 16000 of ground) and mostly up where the feather clouds are: 600-1600 above the hilltops
+  // around (more on half gravity), so it takes a jump; only one in ten sits low near the track
+  if(lv.shields&&r()<0.32){const x=c*SHC+600+r()*(SHC-1200),low=r()<0.1;let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
+    const y=low?ground(x)+250+r()*200:top+(600+r()*1000)*(lv.g<1?1/lv.g:1);
+    if(Math.abs(x)<lim)a.push({id:'h'+c,x,y,ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
   shieldCache.set(c,a);return a;
 }
 // feather clouds: drifting clouds of light motes high in the sky. flying through one makes motes stick to the ball:
@@ -749,6 +756,7 @@ const KEYMAP=[
 ];
 const hasKey=a=>a.some(k=>keys[k]);
 addEventListener('keydown',e=>{
+  if(!(e.target&&e.target.tagName==='INPUT'))lastDev='keys';
   if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'||e.code==='Escape'){e.preventDefault();const t=e.target;t.blur();
       if(e.code==='Enter'&&t.dataset.enter&&ACT[t.dataset.enter])ACT[t.dataset.enter]()}
     else if(e.code==='ArrowUp'||e.code==='ArrowDown'){const m=menuOpen();if(m){e.preventDefault();navMove(m,e.code==='ArrowUp'?'u':'d')}}
@@ -768,7 +776,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;touches.clear()})
 
 // touch: left half glides, right half is gravity
 const touches=new Map();
-function onTouch(e){e.preventDefault();usedTouch=true;
+function onTouch(e){e.preventDefault();usedTouch=true;lastDev='touch';
   if(e.type==='touchend'||e.type==='touchcancel'){for(const t of e.changedTouches)touches.delete(t.identifier)}
   else for(const t of e.changedTouches){if(e.type==='touchstart'&&hintHit(t.clientX,t.clientY))continue;if(e.type==='touchstart'||touches.has(t.identifier))touches.set(t.identifier,t.clientX)}}
 for(const ev of ['touchstart','touchmove','touchend','touchcancel'])cv.addEventListener(ev,onTouch,{passive:false});
@@ -783,7 +791,7 @@ function readPads(){
     const b=n=>(g.buttons[n]&&g.buttons[n].value)||0,ax=g.axes[0]||0,ay=g.axes[1]||0;
     const s={u:b(12)>.5||ay<-.6,d:b(13)>.5||ay>.6,l:b(14)>.5||ax<-.6,r:b(15)>.5||ax>.6,a:b(0)>.5,b:b(1)>.5,m:b(9)>.5,v:b(8)>.5,any:g.buttons.some(x=>x.pressed)};
     const p=padPrev[g.index]||s,e={};for(const k in s)e[k]=s[k]&&!p[k];
-    padEdges[g.index]=e;padPrev[g.index]=s;
+    padEdges[g.index]=e;padPrev[g.index]=s;if(e.any||e.u||e.d||e.l||e.r)lastDev='pad';
   }
   return pads;
 }
@@ -880,6 +888,9 @@ function setPaused(v,by){
   paused=v;pauseBy=by||'';
   const el=$('pause');
   if(v&&el.hidden){el.hidden=false;
+    // only the controls of the device being played with; local co-op (desktop) shows keyboard and controller, with player 2's keys
+    const devs=new Set(mode==='local'?['keys','pad']:[lastDev]);
+    el.querySelectorAll('[data-dev]').forEach(d=>d.hidden=!devs.has(d.dataset.dev));$('keys-p2').hidden=mode!=='local';$('guide').hidden=true;
     const hostOnly=online()&&net.role!=='host';
     el.querySelectorAll('[data-hostonly]').forEach(b=>b.disabled=hostOnly||state==='lobby');
     const lockedNext=!isUnlocked(li+1);$('skip-btn').disabled=$('skip-btn').disabled||lockedNext;$('skip-note').hidden=!lockedNext||hostOnly;$('hostonly-note').hidden=!hostOnly;
@@ -963,7 +974,7 @@ function step(p,dt){
   for(let k=hc-1;k<=hc+1;k++)for(const o of shieldsIn(k)){
     if(collected.has(o.id))continue;
     const ox=o.x+o.dx,oy=o.y+o.dy,ddx=p.x-ox,ddy=p.y-oy,d=Math.hypot(ddx,ddy)||1;
-    if(!p.shield&&d<560)o.pull=true;
+    if(!p.shield&&d<SHIELD_PULL)o.pull=true;
     if(o.pull&&!p.shield){const v=Math.max(700,Math.hypot(p.vx,p.vy)+500);o.vx+=(ddx/d*v-o.vx)*Math.min(1,dt*8);o.vy+=(ddy/d*v-o.vy)*Math.min(1,dt*8);o.dx+=o.vx*dt;o.dy+=o.vy*dt}
     else if(o.pull){o.vx*=1-dt*2;o.vy*=1-dt*2;o.dx+=o.vx*dt;o.dy+=o.vy*dt}
     if(!p.shield&&d<p.r+24){
@@ -1216,10 +1227,11 @@ const HUB_URL=(()=>{const q=new URLSearchParams(location.search).get('hub');
   return q&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?q:'wss://swellrider-hub.jeremias-nater.workers.dev'})();
 const selfId=(()=>{const c='abcdefghijklmnopqrstuvwxyz0123456789',b=crypto.getRandomValues(new Uint8Array(16));let r='';for(const x of b)r+=c[x%36];return r})();
 // players on different versions use different matchmaking and can't see each other's games,
-// so the Online menu compares the running game with the copy on the site and offers a reload
+// so the title screen compares the running game with the copy on the site and offers a reload
+// (checked when the title screen opens or the tab comes back, at most every 2 minutes)
 let updateCheckedAt=-1e9;
 async function checkUpdate(){
-  if(location.protocol!=='https:'||netKind==='claude'||performance.now()-updateCheckedAt<30000)return;
+  if(location.protocol!=='https:'||netKind==='claude'||performance.now()-updateCheckedAt<120000)return;
   updateCheckedAt=performance.now();
   try{
     const txt=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
@@ -1485,8 +1497,9 @@ function showScreen(id){
   if(!id)return;
   if(id==='s-ready')renderReady();
   if(id==='s-online')updateOnlineAvail();
+  if(id==='s-title')checkUpdate();
   // menus start on their first button; the password screen starts in its text field
-  requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'||id==='s-name'?0:Math.max(0,(f.some(x=>x.classList.contains('on'))?f.findIndex(x=>x.classList.contains('on')):f.findIndex(x=>x.tagName==='BUTTON'&&!x.classList.contains('chip')))))});
+  requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'||id==='s-name'?0:Math.max(0,(f.some(x=>x.classList.contains('on'))?f.findIndex(x=>x.classList.contains('on')):f.findIndex(x=>x.tagName==='BUTTON'&&!x.classList.contains('chip')&&!x.classList.contains('update')))))});
 }
 const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-skip]),input')].filter(b=>b.offsetParent!==null);
 function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,f.length);f.forEach((b,j)=>b.classList.toggle('focus',j===focusIdx));try{f[focusIdx].focus({preventScroll:true});f[focusIdx].scrollIntoView({block:'nearest'})}catch(e){}}
@@ -1666,7 +1679,7 @@ const ACT={
     if(pickFor==='solo'){resetAll();mode='solo';myIdx=0;li=i;showScreen(null);join(players[0]);join(players[1])}
     else if(pickFor==='local'){if(!IS_DESKTOP)return;resetAll();mode='local';li=i;state='lobby';showScreen(null)}
   },
-  online(){showScreen('s-online');if(netKind==='p2p-lazy')startP2P();checkUpdate()},
+  online(){showScreen('s-online');if(netKind==='p2p-lazy')startP2P()},
   reload(){location.reload()},
   ask(b){askToPlay(b.dataset.peer,b.dataset.name||t('someone'))},
   accept(b){acceptRequest(b.dataset.c,b.dataset.name||t('someone'))},
@@ -1684,6 +1697,7 @@ const ACT={
   resume(){requestPause()},
   restart(){requestRestart()},
   skip(){requestSkip()},
+  guide(){$('guide').hidden=!$('guide').hidden},
   fullscreen(){const d=document;
     if(d.fullscreenElement)d.exitFullscreen().catch(()=>{});
     else d.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},
@@ -1827,9 +1841,16 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   // shield globes: an orange core in a slowly turning cage of six arcs, with a warm halo; clearly not a bubble or a ball
   for(let c=Math.floor(wL/SHC)-1;c<=Math.floor(wR/SHC)+1;c++)for(const o of shieldsIn(c)){
     if(collected.has(o.id))continue;
-    const sx=SX(o.x+o.dx),sy=SY(o.y+o.dy+(o.pull?0:Math.sin(time*1.7+o.ph)*14));if(sx<vx-80||sx>vx+vw+80||sy<vy-80||sy>vy+vh+80)continue;
+    const sx=SX(o.x+o.dx),sy=SY(o.y+o.dy+(o.pull?0:Math.sin(time*1.7+o.ph)*14)),RR=SHIELD_PULL*z,mg=RR+40;if(sx<vx-mg||sx>vx+vw+mg||sy<vy-mg||sy>vy+vh+mg)continue;
     const r=Math.max(22*z,8),pu=1+0.08*Math.sin(time*4+o.ph);
     ctx.save();ctx.globalCompositeOperation='lighter';
+    // the reach: a faint dashed ring (and a very soft fill) where it starts flying to you; brighter as you come close,
+    // gone while you already carry a shield or once it is on its way
+    if(!o.pull&&p.joined&&!p.shield){const dd=Math.hypot(p.x-o.x,p.y-o.y),near=clamp(1-(dd-SHIELD_PULL)/(SHIELD_PULL*2),0,1),al=0.1+0.22*near;
+      let gf=ctx.createRadialGradient(sx,sy,RR*0.3,sx,sy,RR);gf.addColorStop(0,css(SHIELDC,0));gf.addColorStop(0.85,css(SHIELDC,0.025+0.04*near));gf.addColorStop(1,css(SHIELDC,0));
+      ctx.fillStyle=gf;ctx.beginPath();ctx.arc(sx,sy,RR,0,TAU);ctx.fill();
+      ctx.lineWidth=Math.max(1.2,4*z);ctx.strokeStyle=css(SHIELDC,al);const rot0=time*0.12+o.ph;
+      for(let j=0;j<28;j++){const a=rot0+j*TAU/28;ctx.beginPath();ctx.arc(sx,sy,RR,a,a+TAU/28*0.5);ctx.stroke()}}
     let g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*3.4*pu);g.addColorStop(0,css(SHIELDC,0.42));g.addColorStop(0.35,css(SHIELDC,0.16));g.addColorStop(1,css(SHIELDC,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*3.4*pu,0,TAU);ctx.fill();
     g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*0.75);g.addColorStop(0,'rgba(255,248,226,1)');g.addColorStop(0.5,css(mix(SHIELDC,[255,230,170],0.5),0.95));g.addColorStop(1,css(SHIELDC,0.5));
@@ -2189,7 +2210,7 @@ function showFsHint(force){
 }
 $('fs-go').onclick=()=>{$('fs-hint').hidden=true;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
 $('fs-skip').onclick=()=>{$('fs-hint').hidden=true};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)showFsHint()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){showFsHint();if(!$('s-title').hidden)checkUpdate()}});
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)$('fs-hint').hidden=true});
 showFsHint();
 requestAnimationFrame(t=>{last=t;loop(t)});
