@@ -451,14 +451,22 @@ const gauss=(x,c,w,h)=>h*Math.exp(-(((x-c)/w)**2));
 const KICK={run:1300,h:480,drop:5000,dip:350,out:2500,every:15000};
 const kickDir=K=>mode==='solo'?startSide(1):-Math.sign(K);
 const smooth=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
-function kickAt(x){ // [height of the hill, how much the swells are faded (0..1)]
-  const K=Math.round(x/KICK.every)*KICK.every,d=kickDir(K);if(!d||Math.abs(K)>L().dist/2-6000)return[0,0];
+// One hill's [height, swell fade 0..1] at x. Both are zero outside the hill's own stretch (the fade eases in and out
+// over 1200), so neighbouring hills never meet and the ground has no steps. (The first version picked the hill
+// nearest to x and faded the swells by a curve that wasn't zero at the hand-over half way between hills: the
+// ground jumped there.)
+function kickOne(x,K){
+  const d=kickDir(K);if(!d||Math.abs(K)>L().dist/2-6000)return[0,0];
   const s=d*(x-K),{run,h,drop,dip,out}=KICK;let y=0;
   if(s>-run&&s<=0)y=h*((s+run)/run)**2;
   else if(s>0&&s<=drop)y=h-(h+dip)*smooth(s/drop);
   else if(s>drop&&s<drop+out)y=-dip*(1-smooth((s-drop)/out));
-  const fade=Math.exp(-(((s-(drop+out-run)/2)/5000)**4));
+  const fade=smooth((s+run+1500)/1200)*(1-smooth((s-(drop+out-700))/1200));
   return[y,fade];
+}
+function kickAt(x){ // hills reach at most 2800 back and 8700 ahead of their site, so only the two sites around x matter
+  const K=Math.floor(x/KICK.every)*KICK.every,[y1,f1]=kickOne(x,K),[y2,f2]=kickOne(x,K+KICK.every);
+  return[y1+y2,Math.max(f1,f2)];
 }
 const skyGround=x=>{const [y,f]=kickAt(x);return y+(1-0.85*f)*(wave(x,1700,130)+wave(x,7000,170,1))};
 // the landmark mountains: the hills (gaussians) plus bigger swells on their flanks, so the long climb is ridden by
