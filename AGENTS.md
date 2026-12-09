@@ -51,6 +51,13 @@ Deploying changes a live service that real players use: only do it when the owne
 - Simulated key presses can be too short for the game to notice; calling the game's own functions through `__dbg` is more reliable (e.g. `join(players[0])`, `startEdge=true` to start a level).
 - If animation is frozen (`document.hidden` is true), step the game by hand: `__dbg("for(let i=0;i<60;i++){update(1/60);simulate(1/60);postUpdate(1/60)}render()")`.
 
+## Performance
+
+- Game speed must not depend on the frame rate. Physics runs in fixed 1/240 s steps; a frame may hand it up to 0.25 s (`loop`). The cap used to be 0.05 s, so below 20 fps the game ran in slow motion (owner: "the speed of the game varies depending on performance").
+- Firefox often draws the canvas on the processor, where the cost grows with the number of pixels and big gradients are slow. Measured by forcing Chromium onto the processor (`getContext('2d',{willReadFrequently:true})`, flush with `getImageData(0,0,1,1)`): a full-screen gradient fill 3.45 ms, one feather cloud's six radial-gradient glows 6 ms. So the sky is a 1x64 gradient strip stretched over the view (`skyC`) and feather glows are pre-drawn images (`PUFF_IMG`, `MOTE_IMG`). A frame (1804x1538 canvas) went from 8.6 ms in a feather cloud / 6.8 ms on the ground to 3.6 / 3.6 ms. The ground's gradient fill (about 2 ms) was left: a clipped strip or a pattern were no faster.
+- Drawing resolution: up to 2x the CSS pixels; if a level runs under about 40 fps for 2 s it steps down by 0.25 (never below 1x) and stays down until reload (`watchFrames`, `resK`).
+- Avoid new per-frame gradients over big areas, `shadowBlur` on large shapes and `'lighter'` fills over big areas; measure on the processor path as above before and after.
+
 ## Shipping
 
 - Commit to `main` and push: GitHub Pages publishes in about a minute. Open tabs keep running the old code; the title screen offers a reload (a gold "A newer version is out" button at the top of its list) when the copy on the site differs; it checks when the title screen opens or the tab comes back, at most every 2 minutes. Owner: not in the Online screen.

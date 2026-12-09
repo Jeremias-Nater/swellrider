@@ -416,8 +416,18 @@ function fsLabels(){
 }
 document.addEventListener('fullscreenchange',fsLabels);fsLabels();
 const SAFE={t:0,b:0}; // the notch / home bar insets (CSS env()), read from a hidden probe on every resize
-function resize(){const pb=document.getElementById('safe-probe');if(pb){const cs=getComputedStyle(pb);SAFE.t=parseFloat(cs.paddingTop)||0;SAFE.b=parseFloat(cs.paddingBottom)||0}
-  DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
+// Drawing resolution: up to 2x the CSS pixels on sharp screens. If frames stay slow in a level (under about 40 fps
+// for 2 s) it steps down by 0.25 at a time, never below 1x, and stays down until the page is reloaded (so it can't
+// flip back and forth). Firefox often draws the canvas on the processor, where cost grows with the pixel count.
+let resK=1,slowT=0,fpsEma=1/60,resAt=0;
+function watchFrames(dt){
+  if(document.hidden||paused||!inGame()||state!=='play'||performance.now()-resAt<3000){slowT=0;return}
+  fpsEma+=(dt-fpsEma)*0.1;slowT=fpsEma>1/40?slowT+dt:0;
+  const full=Math.min(devicePixelRatio||1,2);
+  if(slowT>2&&full*resK>1.01){resK=Math.max(1/full,resK-0.25/full);slowT=0;resize()}
+}
+function resize(){resAt=performance.now();const pb=document.getElementById('safe-probe');if(pb){const cs=getComputedStyle(pb);SAFE.t=parseFloat(cs.paddingTop)||0;SAFE.b=parseFloat(cs.paddingBottom)||0}
+  DPR=Math.max(Math.min(devicePixelRatio||1,1),Math.min(devicePixelRatio||1,2)*resK);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';$('rotate-note').hidden=!(isTouch&&H>W)}
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
 let lastDev=isTouch?'touch':'keys'; // the input device used last: 'touch', 'keys' or 'pad' (the pause menu shows its controls)
@@ -1759,6 +1769,13 @@ function ribbon(P,wf,fill){ // one filled shape that tapers from nothing at the 
   const Lp=offsetPts(P,wf),Rp=offsetPts(P,i=>-wf(i)).reverse();
   ctx.beginPath();smoothPath(Lp,true);smoothPath(Rp,false);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
 }
+const skyC=document.createElement('canvas');skyC.width=1;skyC.height=64;const skyX=skyC.getContext('2d');
+// feather clouds: their soft glows are drawn once into small images and scaled (a fresh radial gradient per glow per
+// frame cost about 6 ms for one cloud when the browser draws on the processor, the images about 0.5 ms)
+const glowImg=(stops)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  for(const [o,col] of stops)g.addColorStop(o,col);x.fillStyle=g;x.fillRect(0,0,128,128);return c};
+const PUFF_IMG=glowImg([[0,css(MOTEC,0.11)],[0.55,css(MOTEC,0.05)],[1,css(MOTEC,0)]]);
+const MOTE_IMG=glowImg([[0,css(mix(MOTEC,[255,255,255],0.5),0.55)],[1,css(MOTEC,0)]]);
 function drawView(p,vx,vy,vw,vh,opt={}){
   ctx.save();ctx.beginPath();ctx.rect(vx,vy,vw,vh);ctx.clip();
   const lv=L(),cam=p.cam,z=cam.z,pal=BIO[lv.biome],gC=Number.isFinite(cam.g)?cam.g:ground(cam.x);
@@ -1767,8 +1784,11 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   const sh=opt.ghost?0:p.shake||0,shx=sh*Math.sin(time*97),shy=sh*Math.cos(time*83); // landing shake, in screen pixels
   const SX=x=>vx+vw/2+shx+(x-cam.x)*z,SY=y=>vy+vh/2+shy-(y-cam.y)*z;
 
-  let gr=ctx.createLinearGradient(0,vy,0,vy+vh);gr.addColorStop(0,css(top));gr.addColorStop(1,css(bot));
-  ctx.fillStyle=gr;ctx.fillRect(vx,vy,vw,vh);
+  // the sky: the gradient goes into a 1x64 strip that is stretched over the view (a full-screen gradient fill cost
+  // about 3.5 ms a frame when the browser draws on the processor, the stretched strip well under 1 ms)
+  skyX.fillStyle=(()=>{const g=skyX.createLinearGradient(0,0,0,64);g.addColorStop(0,css(top));g.addColorStop(1,css(bot));return g})();skyX.fillRect(0,0,1,64);
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(skyC,0,0,1,64,vx,vy,vw,vh);
+  let gr;
   const starA=(lv.biome===4?0.7:0.15)+altK*0.85;
   ctx.fillStyle='#fff';
   for(const s of STARS){const sx=vx+mod(s[0]*vw-cam.x*0.004*(1+s[2]),vw),sy=vy+mod(s[1]*vh*1.2+(cam.y-gC)*0.01*s[2],vh*1.2);
@@ -1843,13 +1863,12 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     if(sx+rx*1.6<vx||sx-rx*1.6>vx+vw||sy+rx*1.4<vy||sy-rx*1.4>vy+vh)continue;
     ctx.save();ctx.globalCompositeOperation='lighter';
     for(const [u,v,pr] of fc.puffs){const px=sx+u*rx,py=sy+v*rx*0.9+Math.sin(time*0.4+u*3)*3*z,rr=pr*rx*1.25;
-      const g=ctx.createRadialGradient(px,py,0,px,py,rr);g.addColorStop(0,css(MOTEC,0.11));g.addColorStop(0.55,css(MOTEC,0.05));g.addColorStop(1,css(MOTEC,0));
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,rr,0,TAU);ctx.fill()}
+      ctx.drawImage(PUFF_IMG,px-rr,py-rr,rr*2,rr*2)}
     for(const [a0,rr,sp,ph] of fc.motes){
       const a=a0+time*0.18*sp,mx=sx+Math.cos(a)*rr*rx*0.9+Math.sin(time*0.5+ph)*10*z,my=sy-ry*0.15+Math.sin(a)*rr*ry*0.9+Math.cos(time*0.6+ph)*10*z;
       const tw=0.5+0.5*Math.sin(time*(0.9+sp*0.6)+ph),mr=Math.max(1.6,(2.6+2*sp)*z);
-      const g=ctx.createRadialGradient(mx,my,0,mx,my,mr*2.2);g.addColorStop(0,css(mix(MOTEC,[255,255,255],0.5),0.55*tw));g.addColorStop(1,css(MOTEC,0));
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(mx,my,mr*2.2,0,TAU);ctx.fill()}
+      ctx.globalAlpha=tw;ctx.drawImage(MOTE_IMG,mx-mr*2.2,my-mr*2.2,mr*4.4,mr*4.4)}
+    ctx.globalAlpha=1;
     ctx.restore()}
 
   for(let c=Math.floor(wL/CH)-1;c<=Math.floor(wR/CH)+1;c++)for(const o of orbsIn(c)){
@@ -2215,7 +2234,10 @@ function render(){
 /* ---------- loop ---------- */
 let last=performance.now(),pbtnShown=false;
 function loop(t){
-  const dt=Math.min(0.05,(t-last)/1000);last=t;
+  // up to a quarter second per frame: below 20 fps the game gets choppy but keeps its real speed (with the old cap of
+  // 0.05 it ran in slow motion, e.g. at half speed at 10 fps). Physics still runs in fixed 1/240 s steps.
+  const dt=Math.min(0.25,(t-last)/1000);last=t;
+  watchFrames(dt);
   pollInput();
   if(net)netTick(dt);
   const frozen=paused||(net&&net.waitT>0);
