@@ -337,6 +337,7 @@ const DE={
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
   'Sky Orchard':'Himmelsgarten','Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.':'Blasen füllen den Himmel, die grössten hoch oben. Ab und zu werden die Wellen hoch: Fahr sie schnell, um hoch zu fliegen. Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
+  'Grand Basin':'Riesenbecken','A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.':'Ein riesiges Becken mit gewaltigen Wellen an seinen Hängen. Lass dich hinuntertragen, flieg von den grossen Hängen ab und trefft euch ganz unten.',
   'Grand Swell':'Riesenwellen','Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.':'Riesige Wellen. Tauch tief in jedes Tal, fahr die langen Hänge hinauf und geniess die Luft.',
   'Deep Swell':'Tiefe Dünung','Longer, deeper swells. Dive a little earlier and let them carry you further.':'Längere, tiefere Wellen. Drück etwas früher und lass dich weiter tragen.',
   'Restless Sea':'Unruhige See','Ripples, rolling swells and towering waves take turns. Change your rhythm with them.':'Kräusel, rollende Wellen und Riesenwellen wechseln sich ab. Pass deinen Rhythmus an.',
@@ -467,6 +468,7 @@ const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[
 const climb=pk=>x=>{let g=0,f=0;for(const [c,w,h] of pk){const e=Math.exp(-(((x-c)/w)**2));g+=h*e;f+=e}return g+wave(x,2200,280*Math.sqrt(Math.min(1,f)))};
 const BASIN_S=0.14,BASIN_R=9000; // The Basin: slope of its two sides and how round its bottom is
 const basinTilt=x=>BASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
+const grandBasinTilt=x=>3*basinTilt(x/3); // Grand Basin: the same slope, a bottom three times as wide
 // First Swell: a gentle basin for an easy start (FIRST_S, far less than The Basin's slope). In single player there is no
 // partner to meet in the middle, so it's one gentle slope down to the broken ball instead, with the bottom where that ball waits.
 const FIRST_S=0.05;
@@ -517,6 +519,9 @@ const LEVELS=[
   wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  {id:'Grand Swell',name:'Grand Swell',desc:'Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
+ // The Basin scaled 3x in length and height (same steepness, three times the swells), like Grand Swell is to First Swell
+ {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
+  tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,450)+wave(x,24000,510,1)+wave(x,90000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
@@ -942,6 +947,7 @@ function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaus
 
 /* ---------- physics ---------- */
 const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.55,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
+const GUSTS=Array.from({length:26},(_,i)=>({x:Math.random()*1.2-0.35,y:(i+0.15+Math.random()*0.7)/26,len:70+Math.random()*90,sp:0.5+Math.random()*0.5,w:Math.random()<0.3?2.5:1.5,b:0.5+Math.random()*0.5}));
 const STREAKS=Array.from({length:10},(_,i)=>({u:Math.random(),v:(i+0.2+Math.random()*0.6)/10,len:24+Math.random()*30,sp:0.7+Math.random()*0.5}));
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
 // and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
@@ -1930,11 +1936,12 @@ function drawView(p,vx,vy,vw,vh,opt={}){
       for(const s of STREAKS){
         const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*k*Math.sign(w),edge=Math.min(f,1-f)*8;
         ctx.strokeStyle=css([255,255,255],0.07*k*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}
-    if(windTurn){ // the gust front: a band of long bright streaks crossing the view in the new direction
-      const u=windTurn.t/WIND_TURN_T,d=windTurn.dir,fx=d>0?vx-vw*0.2+u*vw*1.4:vx+vw*1.2-u*vw*1.4,a=Math.sin(Math.PI*Math.min(1,u*1.15));
+    if(windTurn){ // the gust: long bright streaks scattered over the whole view, all blowing across in the new direction
+      // (each at its own place and speed, so they don't line up; owner: a vertical line of gusts looked wrong)
+      const u=windTurn.t/WIND_TURN_T,d=windTurn.dir,a=Math.sin(Math.PI*Math.min(1,u*1.1));
       ctx.lineCap='round';
-      for(let i=0;i<STREAKS.length*2;i++){const s=STREAKS[i%STREAKS.length],y=vy+((s.v+i*0.37)%1)*vh,x=fx-d*(s.u*vw*0.18),l=(s.len*3+60)*d;
-        ctx.lineWidth=i%3?1.5:2.5;ctx.strokeStyle=css([255,255,255],0.28*a*(0.5+0.5*s.sp));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
+      for(const g of GUSTS){const f=d>0?g.x+u*g.sp:1-g.x-u*g.sp,x=vx+f*vw,y=vy+g.y*vh,l=g.len*d,edge=clamp(Math.min(f+0.1,1.1-f)*5,0,1);if(edge<=0)continue;
+        ctx.lineWidth=g.w;ctx.strokeStyle=css([255,255,255],0.3*a*edge*g.b);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
   for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max((q.sz||3)*z*(q.sz?0.5+0.5*a:1),1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
 
   for(const q of players){if(!q.joined||(fusion&&fusion.merged))continue;
