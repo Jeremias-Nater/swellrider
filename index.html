@@ -331,6 +331,7 @@ const DE={
   'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
   'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
+  'Breeze':'Brise','A gentle wind that slowly changes direction. Glide while it pushes you along.':'Ein sanfter Wind, der langsam die Richtung wechselt. Gleite, während er dich anschiebt.','Wind turns':'Wind dreht',
   'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
@@ -503,14 +504,17 @@ const LEVELS=[
  // the moon again, later and rougher: swells of different sizes and small bumps
  {id:'Moonswell',name:'Moonswell',desc:'Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.',dist:420000,time:270,biome:2,g:0.5,shields:1,
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
- {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
-  wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
+ // the gentle wind level (owner: a softer one before Gust Line, swinging slower, at most 2-3 wind arrows)
+ {id:'Breeze',name:'Breeze',desc:'A gentle wind that slowly changes direction. Glide while it pushes you along.',dist:360000,time:280,biome:0,g:1,
+  wind:t=>300*Math.tanh(1.6*Math.sin(t*TAU/32)),ground:x=>wave(x,1800,150)+wave(x,8000,220,1)},
  {id:'Twin Peaks',name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
   peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
  // the mirror of The Basin: uphill all the way to the middle, gentler, with swells big enough to pump up
  {id:'The Summit',name:'The Summit',desc:'A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.',dist:380000,time:300,biome:4,g:1,clouds:1,
   tilt:summitTilt,ground:x=>summitTilt(x)+wave(x,2200,230)+wave(x,8000,170,1)},
  // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
+ {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
+  wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  {id:'Grand Swell',name:'Grand Swell',desc:'Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.',dist:420000,time:300,biome:2,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
@@ -527,11 +531,13 @@ const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
 // reordered, renamed or added, a count didn't). Open: the first level, every finished level and the one right after each.
 // The order before Moonrise went in, for counts saved by older versions
 const OLD_ORDER=['First Swell','The Basin','Deep Swell','The Ridge','Moonswell','Gatekeeper','Restless Sea','Gust Line','Twin Peaks','The Summit','Grand Swell','Heavy World','Sky Orchard','Long Night'];
+// ...and the order of the 15-level versions (sw-lv '15'), fixed here because LEVELS has been reordered since
+const ORDER15=['First Swell','The Basin','Deep Swell','The Ridge','Moonrise','Gatekeeper','Restless Sea','Moonswell','Gust Line','Twin Peaks','The Summit','Grand Swell','Heavy World','Sky Orchard','Long Night'];
 const doneSet=(()=>{const d=new Set();try{
   const j=JSON.parse(localStorage.getItem('sw-done')||'null');
   if(Array.isArray(j)){for(const n of j)if(typeof n==='string')d.add(n);return d}
   // first start with this version: older versions kept only how many levels were open (sw-unlocked); all before the newest open one were finished
-  const v=parseInt(localStorage.getItem('sw-unlocked'),10)||1,order=localStorage.getItem('sw-lv')==='15'?LEVELS.map(l=>l.id):OLD_ORDER;
+  const v=parseInt(localStorage.getItem('sw-unlocked'),10)||1,order=localStorage.getItem('sw-lv')==='15'?ORDER15:OLD_ORDER;
   for(let i=0;i<Math.min(v-1,order.length);i++)d.add(order[i]);
   if(localStorage.getItem('sw-all-done')==='1')d.add(order[order.length-1]);
   localStorage.setItem('sw-done',JSON.stringify([...d]))}catch(e){}return d})();
@@ -757,7 +763,7 @@ function startPush(p){
   p.vx=dir/nl*v;p.vy=dir*s/nl*v;p.face=dir;
 }
 function startLevel(i){
-  li=i;startPushed=false;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
+  li=i;startPushed=false;windSgn=0;windTurn=null;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
   levelGathered=0;levelT=0;introGo=false;startEdge=false;
   players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
@@ -937,7 +943,9 @@ function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaus
 /* ---------- physics ---------- */
 const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.55,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
 const STREAKS=Array.from({length:10},(_,i)=>({u:Math.random(),v:(i+0.2+Math.random()*0.6)/10,len:24+Math.random()*30,sp:0.7+Math.random()*0.5}));
-let windOff=0;
+// a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
+// and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
+let windOff=0,windSgn=0,windTurn=null;const WIND_TURN_T=2.2;
 function step(p,dt){
   const lv=L(),inp=p.inp,Gl=G*lv.g,wind=lv.wind&&state==='play'?lv.wind(levelT):0;
   const fe=p.feather||0,nat=1-FEATHER_LIGHT*fe; // stuck motes: lighter, but holding gravity pulls harder
@@ -1175,7 +1183,9 @@ const CAMK={spd:1,wait:1,waitSp:1000,back:0.6,backSp:1500,out:0.4,in:0.3}; // ..
 function postUpdate(dt){
   const vh=viewH(),base=baseZ();
   if(fusion)updateFusion(dt);
-  if(L().wind&&state==='play')windOff+=L().wind(levelT)*dt*0.5;
+  if(L().wind&&state==='play'){const w=L().wind(levelT),sg=Math.sign(w);windOff+=w*dt*0.5;
+    if(sg&&windSgn&&sg!==windSgn)windTurn={t:0,dir:sg};if(sg)windSgn=sg}
+  if(windTurn&&(windTurn.t+=dt)>WIND_TURN_T)windTurn=null;
   flash=Math.max(0,flash-dt*1.6);
   for(const p of players){
     if(!p.joined){const c=p.cam;c.x+=110*dt;c.g+=(ground(c.x)-c.g)*Math.min(1,dt*0.8);c.y=c.g+500;c.z=base*0.8;continue}
@@ -1919,7 +1929,12 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     if(k>0.1){ctx.lineWidth=1;ctx.lineCap='round';
       for(const s of STREAKS){
         const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*k*Math.sign(w),edge=Math.min(f,1-f)*8;
-        ctx.strokeStyle=css([255,255,255],0.07*k*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
+        ctx.strokeStyle=css([255,255,255],0.07*k*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}
+    if(windTurn){ // the gust front: a band of long bright streaks crossing the view in the new direction
+      const u=windTurn.t/WIND_TURN_T,d=windTurn.dir,fx=d>0?vx-vw*0.2+u*vw*1.4:vx+vw*1.2-u*vw*1.4,a=Math.sin(Math.PI*Math.min(1,u*1.15));
+      ctx.lineCap='round';
+      for(let i=0;i<STREAKS.length*2;i++){const s=STREAKS[i%STREAKS.length],y=vy+((s.v+i*0.37)%1)*vh,x=fx-d*(s.u*vw*0.18),l=(s.len*3+60)*d;
+        ctx.lineWidth=i%3?1.5:2.5;ctx.strokeStyle=css([255,255,255],0.28*a*(0.5+0.5*s.sp));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
   for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max((q.sz||3)*z*(q.sz?0.5+0.5*a:1),1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
 
   for(const q of players){if(!q.joined||(fusion&&fusion.merged))continue;
@@ -2110,7 +2125,9 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
   }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText(t('Partner not connected'),narrow?vx+vw-16:rx,ry1)}
   if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
     ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.8)';ctx.font=FONT(600,13);
-    ctx.fillText(t('Wind')+' '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):t('calm')),narrow?vx+vw-16:rx,ry2)}
+    if(windTurn){const a=Math.min(1,(WIND_TURN_T-windTurn.t)*2);ctx.globalAlpha=a;ctx.fillStyle='#ffd27a';ctx.font=FONT(700,15);
+      ctx.fillText(t('Wind turns')+' '+(windTurn.dir>0?'→':'←'),narrow?vx+vw-16:rx,ry2);ctx.globalAlpha=1}
+    else ctx.fillText(t('Wind')+' '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):t('calm')),narrow?vx+vw-16:rx,ry2)}
   if(p.pop){ // light and small: fades in, drifts up a little, fades out
     const age=(p.pop.m??=p.pop.t)-p.pop.t;
     ctx.globalAlpha=0.8*clamp(p.pop.t*1.5,0,1)*clamp(age*6,0,1);ctx.textAlign='center';ctx.font=FONT(500,Math.round(clamp(vw/44,13,19)));
