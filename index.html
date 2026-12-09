@@ -654,7 +654,7 @@ function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;ret
 const CH=900,CC=1600,orbCache=new Map(),cloudCache=new Map(),collected=new Set();
 // three sizes of bubble: small, medium, big (radius, energy). Small and big give what the two old sizes gave
 // (owner tried halved gains and disliked them).
-const ORB_T=[{rad:9,e:5},{rad:13,e:10},{rad:19,e:15}];
+const ORB_T=[{rad:27,e:5},{rad:39,e:10},{rad:57,e:15}]; // 3x the old sizes (owner: at true size they were tiny); the catch reach grows with them
 const orbOf=(id,x,y,t,ph)=>({id,x,y,t,big:t===2,rad:ORB_T[t].rad,e:ORB_T[t].e,ph});
 function orbsIn(c){
   let a=orbCache.get(c);if(a)return a;
@@ -1596,7 +1596,7 @@ function updateCount(){ // the green dot and the count: big on the menus, small 
   const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers(),menu=SCREENS.some(id=>!$(id).hidden);
   const cnt=$('online-count');cnt.hidden=!(menu||inGame())||netKind==='none'||netKind==='claude';
   cnt.classList.toggle('mini',!menu);cnt.classList.toggle('off',!on);
-  const tx=on?t('{0} online',ps.length):t('Offline'),sp=cnt.querySelector('span');if(sp.textContent!==tx)sp.textContent=tx;
+  const tx=on?t('{0} online',ps.filter(p=>!p.isMe).length):t('Offline'),sp=cnt.querySelector('span');if(sp.textContent!==tx)sp.textContent=tx;
 }
 function updateLobbyUI(){
   const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers();
