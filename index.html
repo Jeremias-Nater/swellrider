@@ -333,9 +333,8 @@ const DE={
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
   'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
-  'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 200 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 200 Energie aus Blasen gesammelt hat.',
-  'Sky Orchard':'Himmelsgarten','Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 260 energy. Between the ramps the ground is easy, so keep rolling.':
-    'Riesige Blasen hängen hoch über den steilen Rampen. Spring von den Rampen ab, um sie zu erreichen: Das Treffen zählt erst, wenn euer Team 260 Energie gesammelt hat. Zwischen den Rampen ist der Boden einfach, also roll weiter.',
+  'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
+  'Sky Orchard':'Himmelsgarten','Big bubbles hang high in the sky. Hit the big launch hills fast to fly up to them: meeting only counts once your team has gathered 300 energy.':'Grosse Blasen hängen hoch am Himmel. Fahr schnell auf die grossen Sprunghügel, um zu ihnen hinaufzufliegen: Das Treffen zählt erst, wenn euer Team 300 Energie gesammelt hat.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
   'Grand Swell':'Riesenwellen','Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.':'Riesige Wellen. Tauch tief in jedes Tal, fahr die langen Hänge hinauf und geniess die Luft.',
   'Deep Swell':'Tiefe Dünung','Longer, deeper swells. Dive a little earlier and let them carry you further.':'Längere, tiefere Wellen. Drück etwas früher und lass dich weiter tragen.',
@@ -444,9 +443,24 @@ const BIO=[
 ].map(b=>{const o={};for(const k of KEYS)o[k]=hex(b[k]);return o});
 const wave=(x,L,A,ph=0)=>A*Math.sin(x*TAU/L+ph);
 const gauss=(x,c,w,h)=>h*Math.exp(-(((x-c)/w)**2));
-// Sky Orchard: every 15000 units a pair of short, steep ramps that throw you into the air, with easy rolling
-// ground in between. Taller or wider ramps stop a rider dead (tested with a simple bot: 550 high already fails)
-const ramps=x=>{const u=x-Math.round(x/15000)*15000;return gauss(u,-1300,700,500)+gauss(u,1300,700,500)};
+// Sky Orchard: every 15000 a big launch hill, facing the way riders travel (toward the middle; alone, toward the
+// broken ball). A long ramp curving up (KICK.run) to a lip KICK.h high and about 36° steep, then a long slope down
+// past the start height into a shallow dip (KICK.drop, KICK.dip) to land on, and back up (KICK.out). Owner: the short
+// steep ramps were hard to catch; a bigger ramp up to the hills, so riders can jump high. The swells fade out over a
+// hill so every one is the same clean shape. Riding it the wrong way is just a long slope up and a steep one down.
+const KICK={run:1300,h:480,drop:5000,dip:350,out:2500,every:15000};
+const kickDir=K=>mode==='solo'?startSide(1):-Math.sign(K);
+const smooth=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+function kickAt(x){ // [height of the hill, how much the swells are faded (0..1)]
+  const K=Math.round(x/KICK.every)*KICK.every,d=kickDir(K);if(!d||Math.abs(K)>L().dist/2-6000)return[0,0];
+  const s=d*(x-K),{run,h,drop,dip,out}=KICK;let y=0;
+  if(s>-run&&s<=0)y=h*((s+run)/run)**2;
+  else if(s>0&&s<=drop)y=h-(h+dip)*smooth(s/drop);
+  else if(s>drop&&s<drop+out)y=-dip*(1-smooth((s-drop)/out));
+  const fade=Math.exp(-(((s-(drop+out-run)/2)/5000)**4));
+  return[y,fade];
+}
+const skyGround=x=>{const [y,f]=kickAt(x);return y+(1-0.85*f)*(wave(x,1700,130)+wave(x,7000,170,1))};
 // the landmark mountains: the hills (gaussians) plus bigger swells on their flanks, so the long climb is ridden by
 // pumping swell after swell (bots crossed these more often than the old, half-size mountains without them)
 const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[[0,19200,2400]];
@@ -483,7 +497,7 @@ const LEVELS=[
  // the first moon: half gravity over big, even swells with no small bumps, so it's easy to float from crest to crest
  {id:'Moonrise',name:'Moonrise',desc:'Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.',dist:400000,time:270,biome:2,g:0.5,view:1.15,
   ground:x=>wave(x,5000,450)+wave(x,24000,140,1)},
- {id:'Gatekeeper',name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 200 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:200,clouds:1,shields:1,
+ {id:'Gatekeeper',name:'Gatekeeper',desc:'Meeting only counts once your team has gathered 400 energy from bubbles.',dist:360000,time:300,biome:0,g:1,need:400,clouds:1,shields:1,
   ground:x=>wave(x,1600,140)+wave(x,6000,240,1.4)+wave(x,19000,200)},
  {id:'Restless Sea',name:'Restless Sea',desc:'Ripples, rolling swells and towering waves take turns. Change your rhythm with them.',dist:400000,time:290,biome:2,g:1,shields:1,view:1.15,orbHigh:1700,
   ground:x=>seaMix(x,0)*wave(x,1400,110)+seaMix(x,1)*wave(x,3200,290,1)+seaMix(x,2)*wave(x,6400,600,2)+wave(x,21000,200,0.5)},
@@ -502,9 +516,9 @@ const LEVELS=[
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
- {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high above the steep ramps. Launch off them to reach the bubbles: meeting only counts once your team has gathered 260 energy. Between the ramps the ground is easy, so keep rolling.',dist:380000,time:300,biome:2,g:1,need:260,clouds:1,
-  orbs:1,orbLow:110,orbHigh:400,skyArcs:1,
-  ground:x=>wave(x,1700,130)+wave(x,7000,170,1)+ramps(x)},
+ {id:'Sky Orchard',name:'Sky Orchard',desc:'Big bubbles hang high in the sky. Hit the big launch hills fast to fly up to them: meeting only counts once your team has gathered 300 energy.',dist:380000,time:300,biome:2,g:1,need:300,clouds:1,
+  orbs:1,orbLow:110,orbHigh:400,skyHigh:1,
+  ground:skyGround},
  {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
@@ -649,51 +663,17 @@ const midFn=x=>220*Math.sin(x*0.0012+5)+90*Math.sin(x*0.0035+2)+30*Math.sin(x*0.
 
 function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296}}
 const CH=900,CC=1600,orbCache=new Map(),cloudCache=new Map(),collected=new Set();
-// Sky Orchard: medium and big bubbles hang only on the flights off the ramps, on the side riders fly to.
-// Owner: they were too clustered, on random things, right at the take-off; big ones belong above the launch hills.
-// skySpots rolls a ball over each ramp pair at five entry speeds (on the ground until it leaves it, then a free
-// flight, landing and rolling on) and, for every flight that rises 160 or more, hangs a bubble on the way up (past
-// 60% of its height, 250 or more from the take-off) and one at the top: big on high flights. The swells under a pair
-// change its ramps a lot (at one pair the second ramp is nearly flat), which is why the spots are simulated per pair.
-const skyCache=new Map();
-function skySpots(C,sg){
-  const key=li+':'+mode+':'+C+':'+sg;let a=skyCache.get(key);if(a)return a;a=[];
-  const g=G*L().g,dt=1/120,end=C+sg*3600,cand=[];
-  for(const v0 of [1800,2200,2600,3000,3400]){
-    // roll from the trough before the first ramp over both ramps; every flight that rises 160 or more counts
-    let x=C-sg*2600,v=v0,air=false,px=0,py=0,vx=0,vy=0,pts=[];
-    for(let i=0;i<2400&&(x-end)*sg<0;i++){
-      if(!air){const s=slope(x),c=1/Math.hypot(s,1),k=(slope(x+2)-slope(x-2))/4*c*c*c;
-        v-=g*s*sg*c*dt;if(v<=50)break;x+=sg*v*c*dt;
-        if(k<0&&v*v*-k>g*c){air=true;px=x;py=ground(x);vx=sg*v*c;vy=v*s*sg*c;pts=[]}}
-      else{vy-=g*dt;px+=vx*dt;py+=vy*dt;pts.push([px,py]);
-        if(py<ground(px)){air=false;x=px;const s=slope(x),c=1/Math.hypot(s,1);v=Math.max(0,(vx+vy*s)*c*sg)*0.9;flight(pts)}}}
-  }
-  function flight(pts){
-    if(pts.length<10)return;
-    let top=0;for(let i=1;i<pts.length;i++)if(pts[i][1]>pts[top][1])top=i;
-    const y0=pts[0][1],H=pts[top][1]-y0;if(H<160)return;
-    let up=0;for(let i=0;i<top;i++)if(pts[i][1]-y0>=H*0.6&&Math.abs(pts[i][0]-pts[0][0])>250){up=i;break}
-    if(up)cand.push([pts[up][0],pts[up][1],H>500?1:0]);
-    cand.push([pts[top][0],pts[top][1],H>650?2:1]);
-  }
-  // arcs of nearby speeds pass close together: keep a spot only if it is 320 or more from every one already kept,
-  // bigger ones first, so the bubbles spread out along the flights instead of bunching
-  cand.sort((p,q)=>q[2]-p[2]);
-  for(const p of cand)if(a.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>320))a.push(p);
-  if(skyCache.size>200)skyCache.clear();skyCache.set(key,a);return a;
-}
-// three sizes of bubble: small, medium, big (radius, energy). Owner: energy gains were too high, halved.
-const ORB_T=[{rad:9,e:2},{rad:13,e:4},{rad:19,e:8}];
+// three sizes of bubble: small, medium, big (radius, energy). Small and big give what the two old sizes gave
+// (owner tried halved gains and disliked them).
+const ORB_T=[{rad:9,e:5},{rad:13,e:10},{rad:19,e:15}];
 const orbOf=(id,x,y,t,ph)=>({id,x,y,t,big:t===2,rad:ORB_T[t].rad,e:ORB_T[t].e,ph});
-// which way riders travel at x: toward the middle together; alone, from the start toward the broken ball
-const travelDir=x=>mode==='solo'?startSide(1):(x<0?1:x>0?-1:0);
+const SKY_BIG={chance:0.3,lo:650,hi:1350};
 function orbsIn(c){
   let a=orbCache.get(c);if(a)return a;
   if(orbCache.size>600)orbCache.clear();
   const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
   const lim=lv.dist/2+3000,n=lv.orbs??3,hi=lv.orbHigh||1300;let k=0;
-  if(lv.skyArcs){ // Sky Orchard: small bubbles low down only; the big ones hang above the ramps (below)
+  if(lv.skyHigh){ // Sky Orchard: small bubbles low down; big ones high up all across the map (below)
     for(let i=0;i<n;i++){const x=c*CH+r()*CH,y=ground(x)+(lv.orbLow||110)+r()*r()*hi;if(Math.abs(x)<lim)a.push(orbOf(c+':'+k,x,y,0,r()*6.28));k++}
   }else{
     // one even spread from just above the track up into the sky: most bubbles low, thinning out with height
@@ -703,11 +683,11 @@ function orbsIn(c){
     for(let i=0;i<n;i++){const x=c*CH+r()*CH,u=r()**2.6,q=r(),t=q<0.05+0.6*u?2:q<0.3+0.35*u?1:0,y=ground(x)+(lv.orbLow||110)+u*top;
       if(Math.abs(x)<lim)a.push(orbOf(c+':'+k,x,y,t,r()*6.28));k++}
   }
-  if(lv.skyArcs){ // medium and big bubbles above each ramp pair, on the side riders fly to (both at the middle pair)
-    const x0=c*CH,x1=x0+CH;
-    for(let C=Math.round(x0/15000)*15000-15000;C<=x1+15000;C+=15000){const td=travelDir(C);
-      for(const sg of td?[td]:[1,-1])for(const [x,y,t] of skySpots(C,sg)){if(x<x0||x>=x1||k>40||Math.abs(x)>=lim)continue;
-          a.push({...orbOf(c+':'+k,x,y,t,(x*0.37)%6.28),sky:true});k++}}
+  if(lv.skyHigh&&r()<SKY_BIG.chance){ // big bubbles spread across the map, high above the hills around them, so
+    // reaching one takes a high jump with good flow (owner); a launch hill is the easiest way up
+    const x=c*CH+r()*CH;let top=-1e9;for(let u=-600;u<=600;u+=200)top=Math.max(top,ground(x+u));
+    const y=top+SKY_BIG.lo+r()*(SKY_BIG.hi-SKY_BIG.lo);
+    if(Math.abs(x)<lim)a.push({...orbOf(c+':'+k,x,y,2,r()*6.28),sky:true});k++;
   }
   orbCache.set(c,a);return a;
 }
@@ -788,7 +768,7 @@ function startPush(p){
   p.vx=dir/nl*v;p.vy=dir*s/nl*v;p.face=dir;
 }
 function startLevel(i){
-  li=i;startPushed=false;skyCache.clear();CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
+  li=i;startPushed=false;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
   levelGathered=0;levelT=0;introGo=false;startEdge=false;
   players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
@@ -1059,7 +1039,7 @@ function landing(p,imp,s,nl){
   const sp=Math.hypot(p.vx,p.vy)||1,vt=(p.vx+p.vy*s)/nl,ratio=imp/sp,downhill=s*vt<0;
   if(downhill&&ratio<0.42){
     p.combo=Math.min(p.combo+1,8);
-    const gain=Math.round(1+0.75*p.combo); // halved (owner: too much energy overall)p.energy=Math.min(E_MAX,p.energy+gain);
+    const gain=Math.round(2+1.5*p.combo);p.energy=Math.min(E_MAX,p.energy+gain);
     p.pop={text:(p.combo>1?'Flow ×'+p.combo:t('Smooth'))+'  +'+gain,t:1.3,good:true};
     rumble(p,0.15+p.combo*0.04,60);return true;
   }
@@ -1892,7 +1872,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   for(let c=Math.floor(wL/CH)-1;c<=Math.floor(wR/CH)+1;c++)for(const o of orbsIn(c)){
     if(collected.has(o.id))continue;
     const sx=SX(o.x),sy=SY(o.y+Math.sin(time*2+o.ph)*6);if(sy<vy-40||sy>vy+vh+40)continue;
-    const r=Math.max(o.rad*z,[3.5,4.8,6][o.t]);
+    const r=Math.max(o.rad*z,[3.5,5.5,9][o.t]); // big ones stay visible from far out, so riders can aim for them
     ctx.fillStyle=css(pal.edge,0.22);ctx.beginPath();ctx.arc(sx,sy,r*2.3,0,TAU);ctx.fill();
     ctx.strokeStyle=o.t===2?'#fff':css(mix(pal.edge,[255,255,255],o.t?0.75:0.5));ctx.lineWidth=Math.max(1.5,r*0.25);
     ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
