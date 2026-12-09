@@ -1161,7 +1161,7 @@ function simulate(dt){
   }
 }
 // camera zoom calm-down (see the camera in postUpdate): speed smoothing for the zoom, pause after the view had to widen, how fast it lets go
-const CAMK={spd:0.4,wait:3,back:0.15,out:0.4,in:0.25}; // ...and the top speeds of zooming out and in (log scale, per second)
+const CAMK={spd:1,wait:1,waitSp:1000,back:0.6,backSp:1500,out:0.4,in:0.3}; // ...and the top speeds of zooming out and in (log scale, per second)
 function postUpdate(dt){
   const vh=viewH(),base=baseZ();
   if(fusion)updateFusion(dt);
@@ -1193,7 +1193,7 @@ function postUpdate(dt){
     c.spz=(c.spz??c.sp)+(c.sp-(c.spz??c.sp))*Math.min(1,dt*CAMK.spd); // an even slower speed for the zoom, so pumping doesn't breathe it
     const sp=c.spz,alt=c.alt;
     // zooms out with speed and with height above the ground, both relative to the width only
-    let tz=clamp(base*Math.min(1/(1+sp/3000),380/(alt+150)),base*0.25,base),tx=null,ty=null;
+    let tz=clamp(base*Math.min(1/(1+sp/4000),380/(alt+150)),base*0.25,base),tx=null,ty=null;
     // in the air: frame the ball, where it will land and a stretch of ground beyond that, so the next swells
     // can be seen in time even after a big, high jump (the arc only uses momentum, so it doesn't jump around)
     const pr=!p.grounded&&p.airT>0.12&&!fusion?predict(p):null;
@@ -1210,19 +1210,23 @@ function postUpdate(dt){
     //    (at speed the next jump is coming).
     // 2. c.z follows c.hold on a soft spring in log space with a top speed, so a zoom change never starts or stops abruptly.
     if(!(c.hold>0))c.hold=c.z;
-    if(tz<c.hold){c.hold=tz;c.holdT=CAMK.wait}
-    else if(p.grounded&&(c.holdT=(c.holdT||0)-dt)<=0){const lh=Math.log(c.hold);c.hold=Math.exp(lh+(Math.log(tz)-lh)*Math.min(1,dt*CAMK.back/(1+sp/2500)))}
+    if(tz<c.hold){c.hold=tz;c.holdT=CAMK.wait+sp/CAMK.waitSp}
+    else if(p.grounded&&(c.holdT=(c.holdT||0)-dt)<=0){const lh=Math.log(c.hold);c.hold=Math.exp(lh+(Math.log(tz)-lh)*Math.min(1,dt*CAMK.back/(1+sp/CAMK.backSp)))}
     c.air=clamp((c.air||0)+(tx!==null?dt*1.2:-dt*0.8),0,1);
     if(fusion){
       c.z+=(base*1.3-c.z)*Math.min(1,dt*2.5);c.hold=c.z;c.zv=0;c.x+=(fusion.x-c.x)*Math.min(1,dt*4);c.y+=(fusion.y-c.y)*Math.min(1,dt*4);
     }else{
       const lz=Math.log(c.z);c.zv=clamp((c.zv||0)+((Math.log(c.hold)-lz)*3-(c.zv||0)*3.5)*dt,-CAMK.out,CAMK.in);c.z=Math.exp(lz+c.zv*dt);
       // on the ground: look ahead in the direction of travel (further at speed)
-      const lead=clamp(p.vx*0.6,-W*0.34/c.z,W*0.34/c.z);
+      const lead=clamp(p.vx*0.5,-W*0.26/c.z,W*0.26/c.z);
       let gx=p.x+lead,gy=p.y-Math.min(alt,vh*0.3/c.z)*0.5;
       if(tx!==null){const k=c.air;gx+=(tx-gx)*k;gy+=(ty-gy)*k}
-      c.x+=(gx-c.x)*Math.min(1,dt*3);
-      c.y+=(gy-c.y)*Math.min(1,dt*3.5);
+      // moves along with the ball, then eases toward the target: following alone trailed the ball by speed/3 (1000
+      // at 3000), which ate the look-ahead and made the zoom go further out than needed. Not in the air, where the
+      // target is the framing of ball and landing point.
+      const ff=1-c.air;
+      c.x+=p.vx*dt*ff+(gx-c.x)*Math.min(1,dt*3);
+      c.y+=p.vy*dt*ff+(gy-c.y)*Math.min(1,dt*3.5);
       // the ball always stays on screen
       const hw=W/2/c.z*0.9,hh=vh/2/c.z*0.88;c.x=clamp(c.x,p.x-hw,p.x+hw);c.y=clamp(c.y,p.y-hh,p.y+hh);
     }
@@ -1851,9 +1855,11 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   for(let c=Math.floor(wL/CH)-1;c<=Math.floor(wR/CH)+1;c++)for(const o of orbsIn(c)){
     if(collected.has(o.id))continue;
     const sx=SX(o.x),sy=SY(o.y+Math.sin(time*2+o.ph)*6);if(sy<vy-40||sy>vy+vh+40)continue;
-    const r=Math.max(o.rad*z,[3.5,4.8,6][o.t]);
-    ctx.fillStyle=css(pal.edge,0.22);ctx.beginPath();ctx.arc(sx,sy,r*2.3,0,TAU);ctx.fill();
-    ctx.strokeStyle=o.t===2?'#fff':css(mix(pal.edge,[255,255,255],o.t?0.75:0.5));ctx.lineWidth=Math.max(1.5,r*0.25);
+    // drawn at their true size, also far out, so you can judge whether you'll catch one (owner: zoomed out they looked
+    // much bigger than they are: they had a minimum size and a glow 2.3x as wide). The faint glow only shows up close.
+    const r=Math.max(o.rad*z,1.4),ga=0.2*clamp((r-3)/6,0,1);
+    if(ga>0){ctx.fillStyle=css(pal.edge,ga);ctx.beginPath();ctx.arc(sx,sy,r*1.7,0,TAU);ctx.fill()}
+    ctx.strokeStyle=o.t===2?'#fff':css(mix(pal.edge,[255,255,255],o.t?0.75:0.5));ctx.lineWidth=clamp(r*0.25,1,4);
     ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
     ctx.fillStyle=css([255,255,255],[.5,.65,.8][o.t]);ctx.beginPath();ctx.arc(sx-r*.3,sy-r*.3,r*.3,0,TAU);ctx.fill();
   }
