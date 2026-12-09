@@ -743,7 +743,7 @@ let startPushed=false;
 function startPush(p){
   const o=players[1-p.i],dir=Math.sign((o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x)||-startSide(p.i);
   let h=0;for(let d=0;d<=4000;d+=50)h=Math.max(h,ground(p.x+dir*d)-ground(p.x)); // the highest point of the first stretch
-  const v=clamp(Math.sqrt(2*G*L().g*(h+200))*1.25,900,2800),s=slope(p.x),nl=Math.hypot(s,1);
+  const v=0.4*clamp(Math.sqrt(2*G*L().g*(h+200))*1.25,900,2800),s=slope(p.x),nl=Math.hypot(s,1);
   p.vx=dir/nl*v;p.vy=dir*s/nl*v;p.face=dir;
 }
 function startLevel(i){
