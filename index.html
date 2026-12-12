@@ -2115,6 +2115,45 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     for(let k=0;k<4;k++){const h=(time*(0.35+k*0.08)+k*0.41+o.ph)%1;ctx.globalAlpha=(1-h)*0.6;
       ctx.beginPath();ctx.arc(sx+Math.sin(time*1.6+k*2.1)*r*0.5,sy-r-h*r*3,Math.max(1,r*0.06),0,TAU);ctx.fill()}
     ctx.restore()}
+  // geysers: a vent of dark rock with a glowing mouth; erupting, a column of lava and steam. While it refills (after an
+  // eruption) the mouth is dark and brightens again, so you can see when it's ready
+  if(lv.geysers)for(let c=Math.floor(wL/GYC)-1;c<=Math.floor(wR/GYC)+1;c++)for(const o of geysersIn(c)){
+    const sx=SX(o.x),sy=SY(o.y),u=Math.max(z,0.3),R=120*u;if(sx<vx-R*4||sx>vx+vw+R*4)continue;
+    const e=geyErupt.has(o.id)?time-geyErupt.get(o.id):1e9,ready=clamp((e-GEY_T)/(GEY_CD-GEY_T),0,1),pul=0.75+0.25*Math.sin(time*3+o.ph);
+    ctx.save();
+    if(e<GEY_T){ // the eruption: a tall wobbling column that shoots up fast and then sinks
+      const k=e/GEY_T,H=1100*u*Math.min(1,e*7)*(1-k*k),w=(34+20*k)*u;
+      ctx.globalCompositeOperation='lighter';
+      let g=ctx.createRadialGradient(sx,sy,0,sx,sy,R*3.2);g.addColorStop(0,css(GEYC,0.5*(1-k)));g.addColorStop(1,css(GEYC,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,R*3.2,0,TAU);ctx.fill();
+      if(H>4){g=ctx.createLinearGradient(0,sy,0,sy-H);g.addColorStop(0,css([255,240,190],0.95*(1-k*0.6)));g.addColorStop(0.35,css(GEYC,0.75*(1-k*0.5)));g.addColorStop(1,css(GEYC,0));
+        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-w*0.7,sy);
+        for(let j=1;j<=10;j++){const f=j/10;ctx.lineTo(sx-w*(0.7+0.9*f)+Math.sin(time*14+j*1.7)*6*u,sy-H*f)}
+        for(let j=10;j>=1;j--){const f=j/10;ctx.lineTo(sx+w*(0.7+0.9*f)+Math.sin(time*13+j*2.3)*6*u,sy-H*f)}
+        ctx.closePath();ctx.fill()}
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<6;i++){const f=(e*0.9+i/6)%1;ctx.fillStyle=css([235,225,225],0.1*(1-f)*(1-k));
+        ctx.beginPath();ctx.arc(sx+Math.sin(i*2.1+time)*40*u*f,sy-H*(0.4+0.6*f),(40+80*f)*u,0,TAU);ctx.fill()}
+    }else{ // idle: a soft plume lit orange from the mouth below, rising from the vent, so it can be spotted from far out
+      ctx.globalCompositeOperation='lighter';
+      const ph=Math.max(40,320*u),g=ctx.createLinearGradient(0,sy-50*u,0,sy-50*u-ph);g.addColorStop(0,css(GEYC,0.4*ready*pul));g.addColorStop(1,css(GEYC,0));
+      ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-R*0.25,sy-50*u);ctx.quadraticCurveTo(sx-R*0.6,sy-50*u-ph*0.6,sx+Math.sin(time*0.9+o.ph)*20*u,sy-50*u-ph);
+      ctx.quadraticCurveTo(sx+R*0.6,sy-50*u-ph*0.6,sx+R*0.25,sy-50*u);ctx.closePath();ctx.fill();
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<4;i++){const f=(time*0.35+i/4+o.ph)%1;ctx.fillStyle=css([255,200,170],0.12*(1-f)*(0.3+0.7*ready));
+        ctx.beginPath();ctx.arc(sx+Math.sin(time*0.8+i*2)*12*u+f*24*u,sy-50*u-f*240*u,(12+f*34)*u,0,TAU);ctx.fill()}}
+    ctx.globalCompositeOperation='lighter'; // glow on the ground around the vent, so it can be seen from far out
+    let g=ctx.createRadialGradient(sx,sy,0,sx,sy,R*2);g.addColorStop(0,css(GEYC,(0.25+0.4*ready)*pul));g.addColorStop(1,css(GEYC,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,R*2,0,TAU);ctx.fill();
+    ctx.globalCompositeOperation='source-over';
+    // the cone of rock, sitting on the ground along its slope, with the glowing mouth on top
+    const ga=Math.atan(slope(o.x));ctx.translate(sx,sy);ctx.rotate(-ga);
+    ctx.fillStyle='#1a1110';ctx.beginPath();ctx.moveTo(-R,6*u);ctx.quadraticCurveTo(-R*0.45,-8*u,-R*0.3,-38*u);ctx.lineTo(R*0.3,-38*u);ctx.quadraticCurveTo(R*0.45,-8*u,R,6*u);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=css(mix(GEYC,[60,30,20],0.25),0.95);ctx.lineWidth=Math.max(1,3*u);ctx.stroke();
+    ctx.fillStyle=css(mix([70,25,15],[255,225,150],ready*pul),1);ctx.beginPath();ctx.ellipse(0,-38*u,R*0.3,9*u,0,0,TAU);ctx.fill();
+    ctx.strokeStyle=css([255,240,190],0.5+0.4*ready);ctx.lineWidth=Math.max(1,2*u);ctx.stroke();
+    ctx.restore()}
+
   for(const q of players)if(q.lring>0){const k=q.lring/0.6,sx=SX(q.lx),sy=SY(q.ly); // the sphere bursts when it throws someone
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=css(LAUNCHC,k);ctx.lineWidth=Math.max(2,14*z*k);
     ctx.beginPath();ctx.arc(sx,sy,(LAUNCH_R+420*(1-k))*z,0,TAU);ctx.stroke();
