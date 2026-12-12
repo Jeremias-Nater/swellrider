@@ -1128,7 +1128,7 @@ function step(p,dt){
   p.vx+=wind*dt;
   if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*clamp(1-Math.abs(p.vx)/BOOST_CAP,0,1)*dt; // the motes also tow you forward
   if(act){
-    const spd=Math.hypot(p.vx,p.vy),k=clamp(1-spd/BOOST_CAP,0,1);
+    const spd=Math.hypot(p.vx,p.vy),k=1; // full strength at any speed (owner: boost should always work; it used to fade out at BOOST_CAP)
     if(p.grounded){let dx=p.face,dy=0;if(spd>60){dx=p.vx/spd;dy=p.vy/spd}p.vx+=dx*BOOST_ACC*k*dt;p.vy+=dy*BOOST_ACC*k*dt}
     else p.vx+=p.face*AIR_PUSH*k*dt;
   }
