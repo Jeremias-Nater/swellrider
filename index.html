@@ -2098,96 +2098,28 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.restore()}
 
   // launch springs: drawn like the shield globes and bubbles, all light and no solid paint: a soft cool halo, a
-  // see-through sphere with a thin bright rim, a small bright core low inside it, and faint rings of light that rise
-  // through it and fade at the top (it lifts you); a soft glow on the ground where it rests
+  // see-through sphere with a thin rim, a strong glow in its centre, and thin circles that keep being pulled in
+  // from outside the sphere to the centre, brightening as they shrink (owner: "glowing in the center and pulling
+  // circles in"); a soft glow on the ground where it rests
   for(let c=Math.floor(wL/LPC)-1;c<=Math.floor(wR/LPC)+1;c++)for(const o of launchesIn(c)){
     if(collected.has(o.id))continue;
-    const pu=1+0.05*Math.sin(time*2.6+o.ph),r=Math.max(LAUNCH_R*z,7)*pu,sx=SX(o.x),sy=SY(o.y+LAUNCH_R+Math.sin(time*1.6+o.ph)*6),gy=SY(o.y),mg=r*4;
+    const pu=1+0.06*Math.sin(time*3+o.ph),r=Math.max(LAUNCH_R*z,7),sx=SX(o.x),sy=SY(o.y+LAUNCH_R+Math.sin(time*1.6+o.ph)*6),gy=SY(o.y),mg=r*4;
     if(sx<vx-mg||sx>vx+vw+mg||sy<vy-mg||sy>vy+vh+mg)continue;
-    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+    ctx.save();ctx.globalCompositeOperation='lighter';
     let g=ctx.createRadialGradient(sx,gy,0,sx,gy,r*2);g.addColorStop(0,css(LAUNCHC,0.2));g.addColorStop(1,css(LAUNCHC,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(sx,gy,r*2,r*0.5,0,0,TAU);ctx.fill();
-    g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*3.2);g.addColorStop(0,css(LAUNCHC,0.36));g.addColorStop(0.32,css(LAUNCHC,0.14));g.addColorStop(1,css(LAUNCHC,0));
+    g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*3.2);g.addColorStop(0,css(LAUNCHC,0.4));g.addColorStop(0.3,css(LAUNCHC,0.13));g.addColorStop(1,css(LAUNCHC,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*3.2,0,TAU);ctx.fill();
-    g=ctx.createRadialGradient(sx,sy+r*0.3,0,sx,sy,r);g.addColorStop(0,css(LAUNCHC,0.22));g.addColorStop(0.75,css(LAUNCHC,0.08));g.addColorStop(1,css(LAUNCHC,0.2));
+    g=ctx.createRadialGradient(sx,sy,0,sx,sy,r);g.addColorStop(0,css(LAUNCHC,0.25));g.addColorStop(0.7,css(LAUNCHC,0.06));g.addColorStop(1,css(LAUNCHC,0.18));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.fill();
-    for(let k=0;k<3;k++){const h=(time*0.55+k/3+o.ph)%1,yy=r*(0.85-h*1.7),w=Math.sqrt(Math.max(0,r*r-yy*yy)); // rising rings
-      ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.4),Math.sin(h*Math.PI)*0.55);ctx.lineWidth=Math.max(1,r*0.06);
-      ctx.beginPath();ctx.ellipse(sx,sy+yy,w,w*0.22,0,0,TAU);ctx.stroke()}
-    g=ctx.createRadialGradient(sx,sy+r*0.25,0,sx,sy+r*0.25,r*0.4);g.addColorStop(0,'rgba(240,248,255,0.95)');g.addColorStop(0.5,css(LAUNCHC,0.6));g.addColorStop(1,css(LAUNCHC,0));
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy+r*0.25,r*0.4,0,TAU);ctx.fill();
-    ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.3),0.85);ctx.lineWidth=Math.max(1.4,r*0.08);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,0.55)';ctx.beginPath();ctx.arc(sx-r*0.35,sy-r*0.4,r*0.17,0,TAU);ctx.fill(); // the same small highlight as a bubble's
-    ctx.fillStyle=css([225,242,255],0.8); // a few motes drifting up off the top
-    for(let k=0;k<4;k++){const h=(time*(0.35+k*0.08)+k*0.41+o.ph)%1;ctx.globalAlpha=(1-h)*0.6;
-      ctx.beginPath();ctx.arc(sx+Math.sin(time*1.6+k*2.1)*r*0.5,sy-r-h*r*3,Math.max(1,r*0.06),0,TAU);ctx.fill()}
-    ctx.restore()}
-  // geysers: a low crusted mound of basalt sitting on the ground (its base follows the ground, its mouth points
-  // straight up), faint glowing cracks, a hot mouth and a thin heat haze. Its light is clipped to the air above the
-  // ground, so it lights the mound and the surface around it but never shines into the hill. Erupting: a column of
-  // lava with a bright core, rising from the mouth, then sinking. While it refills the mouth crusts over dark and
-  // the cracks cool, then both warm up again, so you can see when it's ready.
-  if(lv.geysers)for(let c=Math.floor(wL/GYC)-1;c<=Math.floor(wR/GYC)+1;c++)for(const o of geysersIn(c)){
-    const s=Math.max(1,0.3/z),R=125*s,MH=44*s,sx=SX(o.x);if(sx<vx-R*6*z||sx>vx+vw+R*6*z)continue;
-    const e=geyErupt.has(o.id)?time-geyErupt.get(o.id):1e9,ready=clamp((e-GEY_T)/(GEY_CD-GEY_T),0,1),pul=0.85+0.15*Math.sin(time*2.4+o.ph);
-    const hot=ready*pul,mY=ground(o.x)+MH*0.88,mx=sx,my=SY(mY),mw=R*0.2*z,mh=Math.max(1.2,5*s*z);
-    const hgt=t=>MH*(1-t*t)**1.3*(1-0.12*Math.exp(-((t/0.22)**2))); // a slight dip where the mouth sits // the mound's height over the ground, t from -1 to 1 across it
-    ctx.save();
-    // the air above the ground around the vent: everything that glows is drawn only there
-    const xl=o.x-R*5,xr=o.x+R*5;ctx.beginPath();ctx.moveTo(SX(xl),SY(ground(xl)));
-    for(let i=1;i<=40;i++){const wx=xl+(xr-xl)*i/40;ctx.lineTo(SX(wx),SY(ground(wx)))}
-    ctx.lineTo(SX(xr),vy-10);ctx.lineTo(SX(xl),vy-10);ctx.closePath();ctx.clip();
-    ctx.globalCompositeOperation='lighter';
-    const glowA=e<GEY_T?0.45*(1-e/GEY_T)+0.12:0.14*hot+0.02,gr0=R*2.6*z;
-    let g=ctx.createRadialGradient(mx,my,0,mx,my,gr0);g.addColorStop(0,css(GEYC,glowA));g.addColorStop(0.45,css(GEYC,glowA*0.35));g.addColorStop(1,css(GEYC,0));
-    ctx.fillStyle=g;ctx.fillRect(mx-gr0,my-gr0,gr0*2,gr0*2);
-    // warm light along the ground's edge on both sides, fading away from the vent
-    g=ctx.createLinearGradient(SX(o.x-R*3),0,SX(o.x+R*3),0);g.addColorStop(0,css(GEYC,0));g.addColorStop(0.5,css([255,190,120],0.5*Math.max(hot,e<GEY_T?1:0)));g.addColorStop(1,css(GEYC,0));
-    ctx.strokeStyle=g;ctx.lineWidth=Math.max(1.5,2.5*z);ctx.beginPath();
-    for(let i=0;i<=24;i++){const wx=o.x-R*3+R*6*i/24,py=SY(ground(wx));i?ctx.lineTo(SX(wx),py):ctx.moveTo(SX(wx),py)}ctx.stroke();
-    if(e<GEY_T){ // the eruption column, from the mouth straight up
-      const k=e/GEY_T,H=1000*s*z*Math.min(1,e*8)*(1-k*k),w0=mw*0.9,w1=mw*(2.2+1.5*k),N=14;
-      if(H>3){const L=[],Rr=[];
-        for(let j=0;j<=N;j++){const f=j/N,wb=Math.sin(time*9+j*0.9+o.ph)*4*s*z*f,w=w0+(w1-w0)*f**0.7;L.push([mx-w+wb,my-H*f]);Rr.push([mx+w+wb,my-H*f])}
-        const path=()=>{ctx.beginPath();ctx.moveTo(L[0][0],L[0][1]);for(let j=1;j<=N;j++)ctx.lineTo(L[j][0],L[j][1]);for(let j=N;j>=0;j--)ctx.lineTo(Rr[j][0],Rr[j][1]);ctx.closePath()};
-        const sh=1.9;ctx.globalAlpha=0.22*(1-k*0.5);ctx.drawImage(HAZE_IMG,mx-w1*sh*1.3,my-H*1.05,w1*sh*2.6,H*1.25);ctx.globalAlpha=1; // a soft glow around the column
-        g=ctx.createLinearGradient(0,my,0,my-H);g.addColorStop(0,css([255,200,120],0.8*(1-k*0.5)));g.addColorStop(0.4,css(GEYC,0.55*(1-k*0.4)));g.addColorStop(1,css(GEYC,0));
-        ctx.fillStyle=g;path();ctx.fill();
-        // a narrow white-hot core
-        g=ctx.createLinearGradient(0,my,0,my-H*0.7);g.addColorStop(0,css([255,245,215],0.9*(1-k)));g.addColorStop(1,css([255,220,160],0));
-        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(mx-w0*0.45,my);ctx.quadraticCurveTo(mx-w0*0.2,my-H*0.4,mx+Math.sin(time*9+o.ph)*2*s*z,my-H*0.7);ctx.quadraticCurveTo(mx+w0*0.2,my-H*0.4,mx+w0*0.45,my);ctx.closePath();ctx.fill()}
-      ctx.globalCompositeOperation='source-over';
-      for(let i=0;i<5;i++){const f=(e*0.8+i/5)%1,rr=(40+90*f)*s*z; // steam billowing off the top, soft
-        ctx.globalAlpha=0.16*(1-f)*(1-k);ctx.drawImage(STEAM_IMG,mx+Math.sin(i*2.3+o.ph)*mw*2.5*f-rr,my-H*(0.75+0.35*f)-rr,rr*2,rr*2)}ctx.globalAlpha=1;
-    }else if(hot>0.05){ // ready: a thin column of heat haze over the mouth, and a few faint wisps
-      const hh=200*s*z,hw=mw*2.6,sw=Math.sin(time*1.1+o.ph)*mw*0.2; // a soft, tall glow of heat over the mouth
-      ctx.globalAlpha=0.5*hot;ctx.drawImage(HAZE_IMG,mx-hw/2+sw,my-hh,hw,hh*1.25);ctx.globalAlpha=1;
-      ctx.globalCompositeOperation='source-over';
-      for(let i=0;i<3;i++){const f=(time*0.3+i/3+o.ph)%1,rr=(14+f*34)*s*z;ctx.globalAlpha=0.12*(1-f)*Math.min(1,f*4)*hot;
-        ctx.drawImage(STEAM_IMG,mx+Math.sin(time*0.7+i*2.1)*mw*0.6+f*mw-rr,my-f*220*s*z-rr,rr*2,rr*2)}ctx.globalAlpha=1}
-    ctx.restore();
-    // the mound itself, on the ground: dark basalt with a faint warm rim along its top
-    ctx.save();ctx.beginPath();
-    for(let i=0;i<=24;i++){const t=-1+i/12,wx=o.x+t*R,py=SY(ground(wx)+hgt(t));i?ctx.lineTo(SX(wx),py):ctx.moveTo(SX(wx),py)}
-    for(let i=24;i>=0;i--){const t=-1+i/12,wx=o.x+t*R;ctx.lineTo(SX(wx),SY(ground(wx)))}
-    ctx.closePath();
-    g=ctx.createLinearGradient(0,my,0,SY(ground(o.x)));g.addColorStop(0,'#2b1b17');g.addColorStop(1,css(pal.g1));ctx.fillStyle=g;ctx.fill();
-    ctx.beginPath();for(let i=0;i<=24;i++){const t=-1+i/12,wx=o.x+t*R,py=SY(ground(wx)+hgt(t));if(Math.abs(t)<0.2)continue;t<-0.2&&i>0||t>0.2&&i>15?ctx.lineTo(SX(wx),py):ctx.moveTo(SX(wx),py)}
-    ctx.strokeStyle=css(mix(pal.edge,[90,50,40],0.35),0.55);ctx.lineWidth=Math.max(1,1.5*z);ctx.stroke();
-    // glowing cracks down the flanks, kept inside the mound
-    ctx.save();ctx.beginPath();
-    for(let i=0;i<=24;i++){const t=-1+i/12,wx=o.x+t*R,py=SY(ground(wx)+hgt(t));i?ctx.lineTo(SX(wx),py):ctx.moveTo(SX(wx),py)}
-    for(let i=24;i>=0;i--){const t=-1+i/12,wx=o.x+t*R;ctx.lineTo(SX(wx),SY(ground(wx)))}ctx.closePath();ctx.clip();
-    ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.strokeStyle=css(GEYC,0.12+0.4*hot);ctx.lineWidth=Math.max(0.8,1.6*s*z);
-    for(const [t0,t1,w] of [[-0.15,-0.6,0.2],[0.14,0.45,-0.15],[0.08,0.8,0.25]]){
-      const ax=o.x+t0*R,bx=o.x+t1*R,ay=ground(ax)+hgt(t0)*0.85,by=ground(bx)+hgt(t1)*0.3,cxp=(ax+bx)/2+w*R*0.3,cyp=(ay+by)/2;
-      ctx.beginPath();ctx.moveTo(SX(ax),SY(ay));ctx.quadraticCurveTo(SX(cxp),SY(cyp),SX(bx),SY(by));ctx.stroke()}
-    ctx.restore();
-    // the mouth: a dark lip around a hot centre that crusts over after an eruption
-    ctx.globalCompositeOperation='source-over';ctx.fillStyle='#120a08';ctx.beginPath();ctx.ellipse(mx,my,mw,mh,0,0,TAU);ctx.fill();
-    const mc=e<GEY_T?1:hot;
-    g=ctx.createRadialGradient(mx,my,0,mx,my,mw*0.85);g.addColorStop(0,css(mix([90,30,15],[255,235,180],mc)));g.addColorStop(0.6,css(mix([60,20,10],GEYC,mc),0.9));g.addColorStop(1,css(GEYC,0));
-    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(mx,my,mw*0.85,mh*0.75,0,0,TAU);ctx.fill();
+    for(let k=0;k<4;k++){const h=(time*0.7+k/4+o.ph)%1,rr=r*1.7*(1-h)**1.4; // circles pulled in, speeding up toward the centre
+      const al=Math.min(1,h*4)*Math.min(1,(1-h)*5)*(0.25+0.5*h);
+      ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.2+0.5*h),al);ctx.lineWidth=Math.max(1,r*(0.04+0.06*h));
+      ctx.beginPath();ctx.arc(sx,sy,Math.max(0.5,rr),0,TAU);ctx.stroke()}
+    const cr=r*0.55*pu; // the glowing centre, pulsing
+    g=ctx.createRadialGradient(sx,sy,0,sx,sy,cr);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.25,css(mix(LAUNCHC,[255,255,255],0.6),0.9));g.addColorStop(0.6,css(LAUNCHC,0.35));g.addColorStop(1,css(LAUNCHC,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,cr,0,TAU);ctx.fill();
+    ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.3),0.7);ctx.lineWidth=Math.max(1.2,r*0.06);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
     ctx.restore()}
   for(const q of players)if(q.lring>0){const k=q.lring/0.6,sx=SX(q.lx),sy=SY(q.ly); // the sphere bursts when it throws someone
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=css(LAUNCHC,k);ctx.lineWidth=Math.max(2,14*z*k);
