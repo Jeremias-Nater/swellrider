@@ -1175,7 +1175,10 @@ function step(p,dt){
     if(collected.has(o.id))continue;
     const ox=o.x+o.dx,oy=o.y+o.dy,ddx=p.x-ox,ddy=p.y-oy,d=Math.hypot(ddx,ddy)||1;
     if(!p.shield&&d<SHIELD_PULL)o.pull=true;
-    if(o.pull&&!p.shield){const v=Math.max(700,Math.hypot(p.vx,p.vy)+500);o.vx+=(ddx/d*v-o.vx)*Math.min(1,dt*8);o.vy+=(ddy/d*v-o.vy)*Math.min(1,dt*8);o.dx+=o.vx*dt;o.dy+=o.vy*dt}
+    // it moves with the rider plus a homing speed toward them, so it catches up at any speed (it used to steer toward
+    // speed+500 with a lag and fell behind fast riders once there was no top speed)
+    if(o.pull&&!p.shield){const h=900+0.3*Math.hypot(p.vx,p.vy),k=Math.min(1,dt*8);o.rx=(o.rx||0)+(ddx/d*h-(o.rx||0))*k;o.ry=(o.ry||0)+(ddy/d*h-(o.ry||0))*k;
+      o.vx=p.vx+o.rx;o.vy=p.vy+o.ry;o.dx+=o.vx*dt;o.dy+=o.vy*dt}
     else if(o.pull){o.vx*=1-dt*2;o.vy*=1-dt*2;o.dx+=o.vx*dt;o.dy+=o.vy*dt}
     if(!p.shield&&d<p.r+24){
       collected.add(o.id);p.shield=1;p.pop={text:t('Shield'),t:1.2,good:true};
