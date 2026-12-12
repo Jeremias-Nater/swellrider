@@ -1056,7 +1056,7 @@ function requestRestart(){if(!inGame()||!isAuth())return;setPaused(false);nextLe
 function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaused(false);nextLevel(li+1)}
 
 /* ---------- physics ---------- */
-const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.55,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
+const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.4,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
 const GUSTS=Array.from({length:26},(_,i)=>({x:Math.random()*1.2-0.35,y:(i+0.15+Math.random()*0.7)/26,len:70+Math.random()*90,sp:0.5+Math.random()*0.5,w:Math.random()<0.3?2.5:1.5,b:0.5+Math.random()*0.5}));
 const STREAKS=Array.from({length:10},(_,i)=>({u:Math.random(),v:(i+0.2+Math.random()*0.6)/10,len:24+Math.random()*30,sp:0.7+Math.random()*0.5}));
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
