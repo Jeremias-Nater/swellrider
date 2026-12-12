@@ -236,9 +236,9 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
       <li><kbd>LT</kbd>, <kbd>A</kbd> or <kbd>B</kbd> boost / glide</li>
       <li><kbd>View</kbd> restart · <kbd>Menu</kbd> pause</li></ul></div>
     <div data-dev="keys"><h3>Keyboard</h3><ul>
-      <li><kbd>S</kbd> gravity · <kbd>W</kbd> boost / glide</li>
-      <li id="keys-p2">Local P2: <kbd>↓</kbd> gravity · <kbd>↑</kbd> boost / glide</li>
-      <li><kbd>R</kbd> restart · <kbd>Esc</kbd> pause</li></ul></div>
+      <li><kbd>Space</kbd> or <kbd>S</kbd> gravity · <kbd>Shift</kbd> or <kbd>W</kbd> boost / glide</li>
+      <li id="keys-p2">Local P2: <kbd>↓</kbd> gravity · <kbd>↑</kbd> or <kbd>Right Shift</kbd> boost / glide</li>
+      <li><kbd>R</kbd> restart · <kbd>Esc</kbd> or <kbd>P</kbd> pause</li></ul></div>
     <div data-dev="touch"><h3>Touch</h3><ul>
       <li>Hold the left half to boost / glide</li>
       <li>Hold the right half for gravity</li></ul></div>
@@ -376,7 +376,7 @@ const DE={
   'Your partner’s ball is this way':'Die Kugel deines Partners ist in dieser Richtung','Your partner is this way':'Dein Partner ist in dieser Richtung',
   'It’s broken: ride all the way to it':'Sie ist kaputt: Fahr den ganzen Weg zu ihr','Ride to them to finish the level':'Fahrt zueinander, um das Level zu beenden','Don’t show again':'Nicht mehr zeigen',
   'Partner not connected':'Partner nicht verbunden',
-  'RT gravity  ·  LT or A boost / glide':'RT Schwerkraft  ·  LT oder A Boost / Gleiten','S gravity  ·  W boost / glide':'S Schwerkraft  ·  W Boost / Gleiten','↓ gravity  ·  ↑ boost / glide':'↓ Schwerkraft  ·  ↑ Boost / Gleiten',
+  'RT gravity  ·  LT or A boost / glide':'RT Schwerkraft  ·  LT oder A Boost / Gleiten','Space or S gravity  ·  Shift or W boost / glide':'Leertaste oder S Schwerkraft  ·  Shift oder W Boost / Gleiten','Space':'Leertaste','Right Shift':'Shift rechts','↓ gravity  ·  ↑ boost / glide':'↓ Schwerkraft  ·  ↑ Boost / Gleiten',
   'Ride toward your partner. Green landing marks keep your flow.':'Fahr zu deinem Partner. Grüne Landemarken halten deinen Flow.',
   'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
   'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
@@ -811,8 +811,8 @@ function resetAll(){
 /* ---------- input ---------- */
 const keys={};
 const KEYMAP=[
-  {dive:['KeyS'],glide:['KeyW'],join:[]},
-  {dive:['ArrowDown'],glide:['ArrowUp'],join:['Enter']},
+  {dive:['KeyS','Space'],glide:['KeyW','ShiftLeft'],join:[]},
+  {dive:['ArrowDown'],glide:['ArrowUp','ShiftRight'],join:['Enter']},
 ];
 const hasKey=a=>a.some(k=>keys[k]);
 addEventListener('keydown',e=>{
@@ -825,8 +825,8 @@ addEventListener('keydown',e=>{
   if(m){handleMenuKey(e,m);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Period'].includes(e.code))e.preventDefault();
   if(!e.repeat){
-    if(state==='intro'&&inGame()&&e.code!=='Escape'&&e.code!=='KeyR')startEdge=true;
-    if(e.code==='Escape')requestPause();
+    if(state==='intro'&&inGame()&&e.code!=='Escape'&&e.code!=='KeyP'&&e.code!=='KeyR')startEdge=true;
+    if(e.code==='Escape'||e.code==='KeyP')requestPause();
     if(e.code==='KeyR')requestRestart();
   }
   keys[e.code]=true;
@@ -1609,6 +1609,8 @@ function handleMenuKey(e,m){
   // on the password screens, just start typing: the key goes straight into the field
   if((m.id==='s-host'||m.id==='s-pass'||m.id==='s-name')&&e.key&&e.key.length===1&&k!=='Space'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     const inp=[...m.querySelectorAll('input')].find(x=>x.offsetParent);if(inp){setFocus(m,focusables(m).indexOf(inp));return}}
+  if(k==='KeyP'&&m.id==='pause'){e.preventDefault();requestPause();return}
+  const wasd={KeyW:'u',KeyS:'d',KeyA:'l',KeyD:'r'}[k];if(wasd&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();navMove(m,wasd);return}
   if(k==='Enter'||k==='Space'){const a=document.activeElement;if(!(a&&a.tagName==='BUTTON'&&m.contains(a))){e.preventDefault();navActivate(m)}}
 }
 // the level picker, shown before single player, local co-op and hosting a game
@@ -2224,7 +2226,7 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
     ctx.globalAlpha=0.8*clamp(p.pop.t*1.5,0,1)*clamp(age*6,0,1);ctx.textAlign='center';ctx.font=FONT(500,Math.round(clamp(vw/44,13,19)));
     ctx.fillStyle=p.pop.good?'rgb(190,255,215)':'rgb(255,190,190)';ctx.fillText(p.pop.text,vx+vw/2,vy+vh*0.24-age*10);ctx.globalAlpha=1}
   if(p.hintT>0&&!usedTouch&&state==='play'){ctx.globalAlpha=clamp(p.hintT/2,0,1);ctx.textAlign='center';ctx.font=FONT(500,14);
-    const lines=[t(p.pad!=null?'RT gravity  ·  LT or A boost / glide':p.i===0?'S gravity  ·  W boost / glide':'↓ gravity  ·  ↑ boost / glide'),t('Ride toward your partner. Green landing marks keep your flow.')];
+    const lines=[t(p.pad!=null?'RT gravity  ·  LT or A boost / glide':mode!=='local'||p.i===0?'Space or S gravity  ·  Shift or W boost / glide':'↓ gravity  ·  ↑ boost / glide'),t('Ride toward your partner. Green landing marks keep your flow.')];
     lines.forEach((l,i)=>{const w=ctx.measureText(l).width+24;ctx.fillStyle='rgba(6,8,16,.6)';roundRect(vx+vw/2-w/2,vy+vh-70+i*28,w,24,6);ctx.fill();ctx.fillStyle='#eef2ff';ctx.fillText(l,vx+vw/2,vy+vh-58+i*28)});
     ctx.globalAlpha=1}
   // energy as a soft bar at the bottom of the view, as well as the glow (owner: the glow alone was hard to read for
