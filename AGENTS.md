@@ -9,7 +9,7 @@ Swellrider is a two-player gravity-surfing game: two riders start at opposite en
 | `index.html` | The whole game: HTML menus, CSS and one `<script>` block, no build step, no dependencies. |
 | `hub-worker/` | The online server: a Cloudflare Worker with one Durable Object per room. See "Online play" below. |
 | `tools/` | `check-syntax.mjs` (does the game script still parse?) and `debug-copy.mjs` (test pages, see "Testing"). |
-| `manifest.webmanifest`, `apple-touch-icon.png`, `icon-512.png` | Home Screen install: name, full-screen display and icons (drawn by a small script: night sky, glowing swell line, a teal and a pink ball). |
+| `manifest.webmanifest`, `apple-touch-icon.png`, `icon-*.png`, `favicon-*.png` | Home Screen install and browser tab icons: night sky, glowing swell line, a teal and a pink ball. Drawn by `tools/icons.html`; rebuild all with `node tools/make-icons.mjs` (needs Chrome). The `icon-maskable-*` versions keep the picture inside the middle 78% so Android can cut them to a circle or any shape; without them Android shrank the square icon into a white circle (owner). Favicons use a simpler look (no stars, thicker line, bigger balls) so they read at 16 px. |
 | `turn-worker/`, `check.html` | The old peer-to-peer setup (TURN credentials, WebRTC connection check). Not used by the game any more; kept for reference. |
 
 Inside `index.html` the script is split by `/* ---------- name ---------- */` comments: language (English / German texts), palettes + levels (`LEVELS`), players + game state, input (keyboard, touch, gamepads), pause / restart, physics (`update`, `simulate`, `postUpdate`), online (rooms, host/join, `netTick`), menus (`SCREENS`, `ACT`), landing preview, render, loop. Physics runs in fixed steps of 1/240 s.

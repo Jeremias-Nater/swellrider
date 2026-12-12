@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- Draws the Home Screen icons and favicons. Rebuild with: node tools/make-icons.mjs -->
+<html><body><pre id="out"></pre><script>
+// Seeded random so the stars stay put between builds.
+function rng(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+// k: how far the picture is scaled toward the centre (1 = full, 0.8 = inside the maskable safe zone).
+// simple: favicon look (no stars, thicker line, bigger balls) for tiny sizes.
+function draw(S,k,simple){
+  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');
+  const u=S/512;
+  // sky
+  let gr=g.createLinearGradient(0,0,0,S);gr.addColorStop(0,'#0b0c24');gr.addColorStop(1,'#1a1d40');
+  g.fillStyle=gr;g.fillRect(0,0,S,S);
+  // picture coordinates are 0..512, scaled by k around the centre
+  const X=x=>(256+(x-256)*k)*u, Y=y=>(256+(y-256)*k)*u, R=r=>r*k*u;
+  if(!simple){const r=rng(7);g.fillStyle='#cfd6ff';
+    for(let i=0;i<70;i++){const x=r()*512,y=r()*230;g.globalAlpha=.25+r()*.6;
+      g.beginPath();g.arc(x*u,y*u,(.8+r()*1.3)*u,0,7);g.fill()}g.globalAlpha=1}
+  // the swell line: a soft hill with a dip either side; extends past the edges so it reaches them at any k
+  const G=(x,m,w)=>Math.exp(-(((x-m)/w)**2));
+  const f=x=>330-70*G(x,290,95)+35*G(x,90,70)+18*G(x,440,60)-14*G(x,170,60);
+  const pts=[];for(let x=-300;x<=812;x+=4)pts.push([X(x),Y(f(x))]);
+  // ground under the line
+  g.beginPath();g.moveTo(pts[0][0],S*2);pts.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(pts.at(-1)[0],S*2);g.closePath();
+  gr=g.createLinearGradient(0,Y(240),0,S);gr.addColorStop(0,'#2a3470');gr.addColorStop(1,'#0c0e22');g.fillStyle=gr;g.fill();
+  // glowing line
+  const line=(w,a,blur)=>{g.save();g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+    g.strokeStyle=`rgba(111,242,224,${a})`;g.lineWidth=w;g.lineJoin='round';g.shadowColor='#6ff2e0';g.shadowBlur=blur;g.stroke();g.restore()};
+  const lw=simple?14:7;
+  line(R(lw*3),.18,R(30));line(R(lw),1,R(18));
+  // balls sit on the line
+  const ball=(x,r,col,glow)=>{const y=f(x)-r-lw/2;const cx=X(x),cy=Y(y),rr=R(r);
+    g.save();g.shadowColor=glow;g.shadowBlur=R(simple?30:40);g.fillStyle=col;g.beginPath();g.arc(cx,cy,rr,0,7);g.fill();g.restore();
+    const h=g.createRadialGradient(cx-rr*.35,cy-rr*.4,0,cx-rr*.35,cy-rr*.4,rr*1.2);h.addColorStop(0,'rgba(255,255,255,.85)');h.addColorStop(.25,'rgba(255,255,255,.15)');h.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=h;g.beginPath();g.arc(cx,cy,rr,0,7);g.fill()};
+  const br=simple?52:34;
+  ball(simple?140:150,br,'#6ff2e0','#6ff2e0');
+  ball(simple?375:370,br,'#ff8fb8','#ff5f9a');
+  return c.toDataURL('image/png');
+}
+const out={
+  'icon-512.png':draw(512,1),'icon-192.png':draw(192,1),'apple-touch-icon.png':draw(180,1),
+  'icon-maskable-512.png':draw(512,.78),'icon-maskable-192.png':draw(192,.78),
+  'favicon-32.png':draw(32,1,true),'favicon-16.png':draw(16,1,true),'favicon-96.png':draw(96,1,true),
+};
+document.getElementById('out').textContent=JSON.stringify(out);
+</script></body></html>
