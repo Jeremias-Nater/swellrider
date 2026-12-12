@@ -469,7 +469,7 @@ const RIDGE=[[0,16640,2800]],TWIN=[[-19200,7680,2300],[19200,7680,2300]],NIGHT=[
 const climb=pk=>x=>{let g=0,f=0;for(const [c,w,h] of pk){const e=Math.exp(-(((x-c)/w)**2));g+=h*e;f+=e}return g+wave(x,2200,280*Math.sqrt(Math.min(1,f)))};
 const BASIN_S=0.14,BASIN_R=9000; // The Basin: slope of its two sides and how round its bottom is
 const basinTilt=x=>BASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
-const grandBasinTilt=x=>3*basinTilt(x/3); // Grand Basin: the same slope, a bottom three times as wide
+const GBASIN_S=0.11,grandBasinTilt=x=>3*GBASIN_S*(Math.sqrt((x/3)**2+BASIN_R*BASIN_R)-BASIN_R); // Grand Basin: a gentler slope than The Basin (0.11 against 0.14), a bottom three times as wide
 // First Swell: a gentle basin for an easy start (FIRST_S, far less than The Basin's slope). In single player there is no
 // partner to meet in the middle, so it's one gentle slope down to the broken ball instead, with the bottom where that ball waits.
 const FIRST_S=0.05;
@@ -509,7 +509,7 @@ const LEVELS=[
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
  // the gentle wind level (owner: a softer one before Gust Line, swinging slower, at most 2-3 wind arrows)
  {id:'Breeze',name:'Breeze',desc:'A gentle wind that slowly changes direction. Glide while it pushes you along.',dist:360000,time:280,biome:0,g:1,
-  wind:t=>300*Math.tanh(1.6*Math.sin(t*TAU/32)),ground:x=>wave(x,1800,150)+wave(x,8000,220,1)},
+  wind:t=>150*Math.tanh(1.6*Math.sin(t*TAU/32)),ground:x=>wave(x,1800,150)+wave(x,8000,220,1)},
  {id:'Twin Peaks',name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
   peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
  // the mirror of The Basin: uphill all the way to the middle, gentler, with swells big enough to pump up
@@ -522,7 +522,7 @@ const LEVELS=[
   ground:x=>wave(x,5400,450)+wave(x,22800,660,1)+wave(x,69000,900,2)},
  // The Basin scaled 3x in length and height (same steepness, three times the swells), like Grand Swell is to First Swell
  {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
-  tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,450)+wave(x,24000,510,1)+wave(x,90000,900,2)},
+  tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
@@ -1223,8 +1223,11 @@ const CAMK={spd:1,wait:1,waitSp:1000,back:0.6,backSp:1500,out:0.4,in:0.3}; // ..
 function postUpdate(dt){
   const vh=viewH(),base=baseZ();
   if(fusion)updateFusion(dt);
-  if(L().wind&&state==='play'){const w=L().wind(levelT),sg=Math.sign(w);windOff+=w*dt*0.5;
-    if(sg&&windSgn&&sg!==windSgn)windTurn={t:0,dir:sg};if(sg)windSgn=sg}
+  if(L().wind&&state==='play'){const lv=L(),w=lv.wind(levelT);windOff+=w*dt*0.5;
+    // the turn is announced once the new wind really pushes (a third of its peak), not the moment it crosses zero
+    // (owner playtest: "Wind turns" showed before any push built up)
+    const wMax=lv.wMax||(lv.wMax=Math.max(...Array.from({length:400},(_,i)=>Math.abs(lv.wind(i*0.25)))));
+    if(Math.abs(w)>wMax/3){const sg=Math.sign(w);if(windSgn&&sg!==windSgn)windTurn={t:0,dir:sg};windSgn=sg}}
   if(windTurn&&(windTurn.t+=dt)>WIND_TURN_T)windTurn=null;
   flash=Math.max(0,flash-dt*1.6);
   for(const p of players){
@@ -1265,7 +1268,7 @@ function postUpdate(dt){
       const dir=Math.sign(pr.x-p.x)||p.face,ahead=(700+Math.abs(p.vx)*0.35)*(L().view||1),ax=pr.x+dir*ahead;
       const x0=Math.min(p.x,ax),x1=Math.max(p.x,ax),gA=ground(ax),y0=Math.min(p.y,pr.y,gA)-160,y1=Math.max(p.y,pr.y,gA)+260;
       const fit=Math.min(W/((x1-x0)+500),vh/((y1-y0)+300));
-      if(fit<tz){tz=clamp(fit,base*0.18,base);tx=(x0+x1)/2;ty=(y0+y1)/2}
+      if(fit<tz){tz=clamp(fit,base*0.18,base);tx=(x0+x1)/2;ty=Math.max((y0+y1)/2,y0+vh/2/tz*0.9)} // spare height goes to the sky, not below the ground (owner playtest: zoomed far out, half the screen was empty ground)
     }
     // The zoom must stay calm (owner: quick zoom changes are disturbing; pulling down for a landing zoomed in and
     // straight out again). Two layers:
@@ -1283,7 +1286,9 @@ function postUpdate(dt){
       const lz=Math.log(c.z);c.zv=clamp((c.zv||0)+((Math.log(c.hold)-lz)*3-(c.zv||0)*3.5)*dt,-CAMK.out,CAMK.in);c.z=Math.exp(lz+c.zv*dt);
       // on the ground: look ahead in the direction of travel (further at speed)
       const lead=clamp(p.vx*0.5,-W*0.26/c.z,W*0.26/c.z);
-      let gx=p.x+lead,gy=p.y-Math.min(alt,vh*0.3/c.z)*0.5;
+      // zoomed out, the ball sits lower on screen (up to 0.2 of the height below the middle at the 0.18 floor) so the
+      // view shows sky and swells ahead instead of half a screen of ground (owner playtest: Grand Basin, Grand Swell)
+      let gx=p.x+lead,gy=p.y-Math.min(alt,vh*0.3/c.z)*0.5+vh/c.z*0.2*clamp((base/c.z-1)/3,0,1);
       if(tx!==null){const k=c.air;gx+=(tx-gx)*k;gy+=(ty-gy)*k}
       // moves along with the ball, then eases toward the target: following alone trailed the ball by speed/3 (1000
       // at 3000), which ate the look-ahead and made the zoom go further out than needed. Not in the air, where the
@@ -2009,16 +2014,19 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.fillStyle=css(col,.25);ctx.beginPath();ctx.arc(sx,sy,12,0,TAU);ctx.fill()}}}
 
   if(lv.wind&&inGame()){ // faint streaks drifting with the wind
+    // (owner playtest: at 1 px and about 7 % they were close to invisible; now 2 px, up to 20 %, and never over the ground)
     const w=state==='play'?lv.wind(levelT):0,k=Math.abs(w)/340;
-    if(k>0.1){ctx.lineWidth=1;ctx.lineCap='round';
+    const below=(x,y)=>y>SY(ground(cam.x+(x-vx-vw/2-shx)/z))-3; // is this screen point on or under the ground?
+    if(k>0.05){ctx.lineWidth=2;ctx.lineCap='round';
       for(const s of STREAKS){
-        const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*k*Math.sign(w),edge=Math.min(f,1-f)*8;
-        ctx.strokeStyle=css([255,255,255],0.07*k*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}
+        const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*(0.5+k)*Math.sign(w),edge=Math.min(f,1-f)*8;
+        if(below(x,y)||below(x-l,y))continue;
+        ctx.strokeStyle=css([255,255,255],0.2*Math.min(1,k*2.5)*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}
     if(windTurn){ // the gust: long bright streaks scattered over the whole view, all blowing across in the new direction
       // (each at its own place and speed, so they don't line up; owner: a vertical line of gusts looked wrong)
       const u=windTurn.t/WIND_TURN_T,d=windTurn.dir,a=Math.sin(Math.PI*Math.min(1,u*1.1));
       ctx.lineCap='round';
-      for(const g of GUSTS){const f=d>0?g.x+u*g.sp:1-g.x-u*g.sp,x=vx+f*vw,y=vy+g.y*vh,l=g.len*d,edge=clamp(Math.min(f+0.1,1.1-f)*5,0,1);if(edge<=0)continue;
+      for(const g of GUSTS){const f=d>0?g.x+u*g.sp:1-g.x-u*g.sp,x=vx+f*vw,y=vy+g.y*vh,l=g.len*d,edge=clamp(Math.min(f+0.1,1.1-f)*5,0,1);if(edge<=0||below(x,y)||below(x-l,y))continue;
         ctx.lineWidth=g.w;ctx.strokeStyle=css([255,255,255],0.3*a*edge*g.b);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
   for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max((q.sz||3)*z*(q.sz?0.5+0.5*a:1),1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
 
