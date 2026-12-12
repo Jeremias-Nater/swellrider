@@ -769,9 +769,9 @@ function shieldsMake(c){
 }
 // launch springs (levels with `launch`): a soft, see-through blue sphere of light resting in the very bottom of a swell. Rolling (or
 // skimming) into it throws you off the ground: forward the
-// way you are going (toward the partner if you are almost still) and steeply up, faster the faster you came.
+// way you are moving (along the ground toward the partner if you are almost still), faster the faster you came.
 // Rare: about one per 40000 of ground, and only in real troughs (the swell around it at least 140 deep).
-const LPC=9000,LAUNCHC=[130,196,255],LAUNCH_ADD=1500,LAUNCH_ANG=0.7,LAUNCH_R=55,launchCache=new Map();
+const LPC=9000,LAUNCHC=[130,196,255],LAUNCH_ADD=1500,LAUNCH_R=55,launchCache=new Map();
 const launchesIn=c=>chunkCache(launchCache,c,launchesMake);
 function launchesMake(c){
   const lv=L(),r=chunkRng(0x1a7c,c),lim=lv.dist/2-3000,a=[];
@@ -1137,9 +1137,11 @@ function step(p,dt){
   const lc=Math.floor(p.x/LPC);
   for(let k=lc-1;k<=lc+1;k++)for(const o of launchesIn(k)){
     if(collected.has(o.id)||Math.hypot(p.x-o.x,p.y-o.y-LAUNCH_R)>LAUNCH_R+p.r+30)continue;
-    const sp=Math.hypot(p.vx,p.vy),o2=players[1-p.i],dir=Math.abs(p.vx)>200?Math.sign(p.vx):Math.sign((o2.joined?o2.x:-startSide(p.i)*L().dist/2)-p.x)||p.face;
-    const v=clamp(sp+LAUNCH_ADD,2300,BOOST_CAP+600),gk=Math.sqrt(L().g||1); // stronger gravity gets a stronger throw, so it still flies
-    p.vx=dir*v*Math.cos(LAUNCH_ANG);p.vy=v*Math.sin(LAUNCH_ANG)*gk;p.face=dir;p.y=Math.max(p.y,ground(p.x)+p.r*1.6);p.grounded=false;p.airT=0.31;
+    // boost along the way the rider is moving (owner's request; a first version threw everyone 40 degrees up). Nearly
+    // still: along the ground toward the partner
+    const sp=Math.hypot(p.vx,p.vy),o2=players[1-p.i],v=clamp(sp+LAUNCH_ADD,2300,BOOST_CAP+600);
+    let ux,uy;if(sp>200){ux=p.vx/sp;uy=p.vy/sp}else{const dir=Math.sign((o2.joined?o2.x:-startSide(p.i)*L().dist/2)-p.x)||p.face,s=slope(p.x),nl=Math.hypot(s,1);ux=dir/nl;uy=dir*s/nl}
+    p.vx=ux*v;p.vy=uy*v;if(Math.abs(p.vx)>40)p.face=Math.sign(p.vx);
     collected.add(o.id);p.pop={text:t('Launch!'),t:1.3,good:true,launch:true};p.launched=1;
     if(online())send({k:'launch',id:o.id});
     rumble(p,0.8,220);
