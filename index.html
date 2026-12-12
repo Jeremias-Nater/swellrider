@@ -335,7 +335,7 @@ const DE={
   'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
   'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
-  'Breeze':'Brise','A gentle wind that slowly changes direction. Glide while it pushes you along.':'Ein sanfter Wind, der langsam die Richtung wechselt. Gleite, während er dich anschiebt.','Wind turns':'Wind dreht',
+  'Breeze':'Brise','A gentle wind that slowly changes direction. Glide while it pushes you along.':'Ein sanfter Wind, der langsam die Richtung wechselt. Gleite, während er dich anschiebt.','Wind turns':'Wind dreht','Gust':'Böe',
   'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
@@ -402,8 +402,8 @@ const DE={
   'Nobody else is in this game':'Sonst ist niemand in diesem Spiel',
   'Revived!':'Wiederbelebt!','Absorbed!':'Abgefangen!','Shield':'Schild',
   'Launch!':'Katapult!','Geyser!':'Geysir!',
-  'Frost Peaks':'Frostgipfel','Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up.':'Große Wellen und die höchsten Berge bisher: eine Sprungschanze, das Horn und die Krone, wo ihr euch in der Schneemulde oben trefft. Pump jede Welle auf dem Weg nach oben.',
-  'Heavy Dunes':'Schwere Dünen','Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.':'Die Schwerkraft ist dreimal so stark. Die Dünen sind flach und lang: drück an jedem Hang voll nach unten, und du hebst kaum vom Sand ab.',
+  'Frost Peaks':'Frostgipfel','Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts can push you either way.':'Große Wellen und die höchsten Berge bisher: eine Sprungschanze, das Horn und die Krone, wo ihr euch in der Schneemulde oben trefft. Pump jede Welle auf dem Weg nach oben. Schneeböen können dich in beide Richtungen schieben.',
+  'Heavy Dunes':'Schwere Dünen','Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand. The desert wind and its gusts push you along or hold you back.':'Die Schwerkraft ist dreimal so stark. Die Dünen sind flach und lang: drück an jedem Hang voll nach unten, und du hebst kaum vom Sand ab. Der Wüstenwind und seine Böen schieben dich an oder bremsen dich.',
   'Lava Fields':'Lavafelder','Lava glows in the valleys all around, but your track is solid rock. Roll over a geyser and it blasts you into the sky.':'Ringsum glüht Lava in den Tälern, doch deine Bahn ist fester Fels. Roll über einen Geysir, und er schiesst dich in den Himmel.',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
@@ -446,6 +446,12 @@ const IS_DESKTOP=(()=>{try{return matchMedia('(pointer: fine)').matches&&!/Andro
 addEventListener('resize',resize);resize();
 
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,n)=>((a%n)+n)%n,num=v=>Number.isFinite(v)?v:0;
+// gusts: every `per` s slot holds one gust with chance `p`, swelling and dying smoothly over `len` s at a random point
+// of the slot, 70-100% of `amp` strong, blowing toward `sgn` (or a side picked by the slot when `sgn` is 0)
+const hsh=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+function gustAt(t,per,len,amp,p,salt,sgn){const i=Math.floor(t/per);if(hsh(i+salt)>p)return 0;
+  const u=(t-i*per-hsh(i*3.1+salt)*(per-len))/len;if(u<=0||u>=1)return 0;const s=Math.sin(Math.PI*u);
+  return s*s*amp*(0.7+0.3*hsh(i*5.3+salt))*(sgn||(hsh(i*7.7+salt)<0.5?-1:1))}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 const mix=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
 const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
@@ -535,7 +541,7 @@ const LEVELS=[
   ground:x=>wave(x,3200,380)+wave(x,11000,300,1)+wave(x,900,30)},
  // the gentle wind level (owner: a softer one before Gust Line, swinging slower, at most 2-3 wind arrows)
  {id:'Breeze',name:'Breeze',desc:'A gentle wind that slowly changes direction. Glide while it pushes you along.',dist:360000,time:280,biome:0,g:1,
-  wind:t=>150*Math.tanh(1.6*Math.sin(t*TAU/32)),ground:x=>wave(x,1800,150)+wave(x,8000,220,1)},
+  base:t=>130*Math.tanh(1.6*Math.sin(t*TAU/32)),gust:(t,b)=>gustAt(t,8,3,90,0.65,11,Math.sign(b))*Math.min(1,Math.abs(b)/60),ground:x=>wave(x,1800,150)+wave(x,8000,220,1)},
  {id:'Twin Peaks',name:'Twin Peaks',desc:'Each of you has a peak to climb before you meet. The richest bubbles float high above.',dist:380000,time:290,biome:1,g:1,orbs:5,orbHigh:1800,clouds:1,shields:1,
   peaks:TWIN,ground:(c=>x=>wave(x,1900,160)+c(x))(climb(TWIN))},
  // the mirror of The Basin: uphill all the way to the middle, gentler, with swells big enough to pump up
@@ -543,7 +549,7 @@ const LEVELS=[
   tilt:summitTilt,ground:x=>summitTilt(x)+wave(x,2200,230)+wave(x,8000,170,1)},
  // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
  {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
-  wind:t=>340*Math.tanh(3*Math.sin(t*TAU/14)),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
+  base:t=>300*Math.tanh(3*Math.sin(t*TAU/14)),gust:(t,b)=>gustAt(t,7,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  // the lava level: lava only in the background valleys (never on the track), and geysers on the track that erupt when
  // a rider rolls over them and blast them up (owner: "a lava level with geysers … lava shouldn't be on the track")
  {id:'Lava Fields',name:'Lava Fields',desc:'Lava glows in the valleys all around, but your track is solid rock. Roll over a geyser and it blasts you into the sky.',dist:390000,time:290,biome:5,g:1,lava:1,geysers:1,orbHigh:1500,
@@ -554,13 +560,17 @@ const LEVELS=[
  {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
  // the snow level: big swells and three different, very high mountains on each side, mirrored (FROST)
- {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
+ {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts can push you either way.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
+  // snow gusts (owner: the snow looked gusty, so make them real): a faint slow drift plus strong gusts from either side
+  base:t=>50*Math.sin(t*TAU/45),gust:t=>gustAt(t,11,4,260,0.6,23,0),
   peaks:FROST,ground:frostGround},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
  // "a sand dunes theme"). Low swells keep the landings bearable; strong gravity makes every dive pull hard.
- {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.',dist:620000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:140,zoomSp:1800,dunes:1,
+ {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand. The desert wind and its gusts push you along or hold you back.',dist:620000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:140,zoomSp:1800,dunes:1,
+  // the desert wind (owner: the blowing sand looked like wind, so make it real): a slow swing with gusts along it
+  base:t=>120*Math.sin(t*TAU/60),gust:(t,b)=>gustAt(t,9,3.5,180,0.6,41,Math.abs(b)>40?Math.sign(b):0),
   ground:x=>wave(x,1800,90)+wave(x,7000,80,1)+wave(x,60000,900,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
@@ -569,6 +579,8 @@ const LEVELS=[
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
 let li=0,CUR=LEVELS[0].ground;
+// wind: a level's slow `base` wind plus its `gust`s (Böen); both only depend on the level time, so all clients feel the same
+const hasWind=lv=>!!(lv.base||lv.gust),windAt=(lv,t)=>{const b=lv.base?lv.base(t):0;return b+(lv.gust?lv.gust(t,b):0)};
 const L=()=>LEVELS[li%LEVELS.length], loopN=()=>Math.floor(li/LEVELS.length);
 // Unlocking, saved on this device: the ids of the levels this player has finished (they stay the same when levels are
 // reordered, renamed or added, a count didn't). Open: the first level, every finished level and the one right after each.
@@ -915,7 +927,7 @@ function startPush(p){
   p.vx=dir/nl*v;p.vy=dir*s/nl*v;p.face=dir;
 }
 function startLevel(i){
-  li=i;startPushed=false;windSgn=0;windTurn=null;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();launchCache.clear();geyserCache.clear();geyErupt.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
+  li=i;startPushed=false;windSgn=0;windTurn=null;gustOn=false;CUR=L().ground;orbCache.clear();cloudCache.clear();featherCache.clear();shieldCache.clear();launchCache.clear();geyserCache.clear();geyErupt.clear();collected.clear();particles=[];fusion=null;flash=0;banner=null;winBoard=null;boardDone=null;
   levelGathered=0;levelT=0;introGo=false;startEdge=false;
   players.forEach(placePlayer);prevSide=Math.sign(players[1].x-players[0].x)||1;state='intro';stateT=0;
   if(online())players[myIdx].joined=true;
@@ -1094,13 +1106,11 @@ function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaus
 
 /* ---------- physics ---------- */
 const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.4,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
-const GUSTS=Array.from({length:26},(_,i)=>({x:Math.random()*1.2-0.35,y:(i+0.15+Math.random()*0.7)/26,len:70+Math.random()*90,sp:0.5+Math.random()*0.5,w:Math.random()<0.3?2.5:1.5,b:0.5+Math.random()*0.5}));
-const STREAKS=Array.from({length:10},(_,i)=>({u:Math.random(),v:(i+0.2+Math.random()*0.6)/10,len:24+Math.random()*30,sp:0.7+Math.random()*0.5}));
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
 // and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
-let windOff=0,windSgn=0,windTurn=null;const WIND_TURN_T=2.2;
+let windX=0,windSgn=0,windTurn=null,gustOn=false;const WIND_TURN_T=2.2;
 function step(p,dt){
-  const lv=L(),inp=p.inp,Gl=G*lv.g,wind=lv.wind&&state==='play'?lv.wind(levelT):0;
+  const lv=L(),inp=p.inp,Gl=G*lv.g,wind=hasWind(lv)&&state==='play'?windAt(lv,levelT):0;
   const fe=p.feather||0,nat=1-FEATHER_LIGHT*fe; // stuck motes: lighter, but holding gravity pulls harder
   let g=Gl*(nat+2.4*(1+FEATHER_DIVE*fe)*inp.dive);
   // the energy button: on the ground it boosts, in the air it glides with a small forward push.
@@ -1350,11 +1360,14 @@ const CAMK={spd:1,wait:1,waitSp:1000,back:0.6,backSp:1500,out:0.4,in:0.3}; // ..
 function postUpdate(dt){
   const vh=viewH(),base=baseZ();
   if(fusion)updateFusion(dt);
-  if(L().wind&&state==='play'){const lv=L(),w=lv.wind(levelT);windOff+=w*dt*0.5;
-    // the turn is announced once the new wind really pushes (a third of its peak), not the moment it crosses zero
+  if(hasWind(L())&&state==='play'){const lv=L(),b=lv.base?lv.base(levelT):0,w=windAt(lv,levelT);windX+=clamp(w/300,-1.3,1.3)*dt;
+    // the turn is announced once the new base wind really pushes (a third of its peak), not the moment it crosses zero
     // (owner playtest: "Wind turns" showed before any push built up)
-    const wMax=lv.wMax||(lv.wMax=Math.max(...Array.from({length:400},(_,i)=>Math.abs(lv.wind(i*0.25)))));
-    if(Math.abs(w)>wMax/3){const sg=Math.sign(w);if(windSgn&&sg!==windSgn)windTurn={t:0,dir:sg};windSgn=sg}}
+    const samp=f=>Math.max(...Array.from({length:800},(_,i)=>Math.abs(f(i*0.25))));
+    const bMax=lv.bMax??(lv.bMax=lv.base?samp(lv.base):0),gMax=lv.gMax??(lv.gMax=lv.gust?samp(t=>lv.gust(t,lv.base?lv.base(t):0)):0);
+    if(bMax&&Math.abs(b)>bMax/3){const sg=Math.sign(b);if(windSgn&&sg!==windSgn)windTurn={t:0,dir:sg};windSgn=sg}
+    // a gust is announced as it builds (half way up), unless a turn is already showing
+    const gu=w-b,on=gMax&&Math.abs(gu)>gMax*0.45;if(on&&!gustOn&&!windTurn)windTurn={t:0,dir:Math.sign(gu),gust:1};gustOn=on}
   if(windTurn&&(windTurn.t+=dt)>WIND_TURN_T)windTurn=null;
   flash=Math.max(0,flash-dt*1.6);
   if(L().geysers&&online()&&inGame()){const q=players[1-myIdx];if(q.joined)geyserCheck(q,false)} // the partner's eruptions show here too
@@ -2009,8 +2022,8 @@ function drawEmbers(vx,vy,vw,vh,cam,z){ // sparks rising from the lava, drifting
 }
 // Frost Peaks: snow falling slowly through the view, drifting a little, near flakes bigger and faster (small rects only)
 const FLAKES=Array.from({length:80},()=>[Math.random(),Math.random(),Math.random()]);
-function drawSnowfall(vx,vy,vw,vh,cam,z){
-  for(const [a,b,c] of FLAKES){const W=vw*1.2,H=vh*1.2,sx=vx-vw*0.1+mod(a*W-cam.x*z*(0.1+0.4*c)+Math.sin(time*(0.6+c)+b*20)*24-time*(10+30*c),W),
+function drawSnowfall(vx,vy,vw,vh,cam,z){ // the flakes also drift with the wind (windX), harder for near ones
+  for(const [a,b,c] of FLAKES){const W=vw*1.2,H=vh*1.2,sx=vx-vw*0.1+mod(a*W-cam.x*z*(0.1+0.4*c)+Math.sin(time*(0.6+c)+b*20)*24+windX*vw*(0.25+0.55*c),W),
     sy=vy-vh*0.1+mod(b*H+time*(30+70*c)+cam.y*z*(0.1+0.4*c),H),s=1.5+3*c;
     ctx.fillStyle=css([245,250,255],0.25+0.5*c);ctx.fillRect(sx,sy,s,s)}
 }
@@ -2037,11 +2050,47 @@ function drawSnowCover(pts,pks,vx,vw,cam,z,pmax){
   ctx.beginPath();for(let i=0;i<pts.length;i++){const y=pts[i]+dep(i);i?ctx.lineTo(vx+i*4,y):ctx.moveTo(vx,y)}
   ctx.strokeStyle='rgba(150,180,220,0.55)';ctx.lineWidth=Math.max(1.5,6*z);ctx.stroke(); // a cold blue shadow at its lower edge
 }
-// Heavy Dunes: fine sand blowing across the view, low and fast, thicker near the bottom (small rects, no big fills)
+// Heavy Dunes: fine sand blowing across the view, low and fast, thicker near the bottom (small rects, no big fills).
+// It moves with the real wind (windX, in screen space, so riding fast never stops it) and thins out when the wind is calm.
 const SAND=Array.from({length:60},()=>[Math.random(),Math.random(),Math.random()]),SANDC=[255,226,170];
-function drawSand(vx,vy,vw,vh,cam,z){
-  for(const [a,b,c] of SAND){const W=vw*1.3,sx=vx-vw*0.15+mod(a*W-time*(160+260*c)-cam.x*z*(0.15+0.25*c),W),sy=vy+vh*(0.35+0.65*Math.sqrt(b))+Math.sin(time*(1.5+c*2)+a*30)*10;
-    ctx.fillStyle=css(SANDC,(0.2+0.35*c)*(0.4+0.6*b));ctx.fillRect(sx,sy,6+16*c,1+c*1.5)}
+function drawSand(vx,vy,vw,vh,cam,z,w){const k=Math.min(1,Math.abs(w)/250);
+  for(const [a,b,c] of SAND){const W=vw*1.3,sx=vx-vw*0.15+mod(a*W+windX*vw*(0.35+0.7*c),W),sy=vy+vh*(0.35+0.65*Math.sqrt(b))+Math.sin(time*(1.5+c*2)+a*30)*10;
+    const al=(0.2+0.35*c)*(0.4+0.6*b)*(0.12+0.88*k);if(al<0.02)continue;
+    ctx.fillStyle=css(SANDC,al);ctx.fillRect(sx,sy,(6+16*c)*(0.4+0.8*k),1+c*1.5)}
+}
+// the wind you can see, on every level with wind: wisps of air (spindrift on snow, sand in the desert) blowing across
+// the view, thin wavy lines that fade in, travel and fade out; more, longer, brighter and faster the stronger it blows.
+// They move in screen space at their own speed and never with the camera, so they keep blowing however fast the rider
+// goes (owner: the old streaks stood still when riding as fast as the wind). A gust or a wind turn sends a front of
+// long bright wisps in from the upwind side, some curling over at the head. Small strokes only, no gradients.
+const WISPS=[{l:[],last:0,turn:null},{l:[],last:0,turn:null}];
+function newWisp(g,dir,k,vw,vh,sand){const d=0.35+0.65*Math.random(),R=Math.random;
+  return {g,dir,d,life:0,ph:R()*TAU,fq:3+R()*4,c:g?R()<0.45:k>0.6&&R()<0.15,
+    x:g?(dir>0?-R()*vw*0.45:vw*(1+R()*0.45)):R()*vw,y:vh*(sand?0.3+0.7*Math.sqrt(R()):0.04+0.9*R()),
+    len:vw*(g?0.12+0.1*R():(0.04+0.07*R())*(0.7+0.5*k))*(0.5+0.5*d),amp:vh*(0.004+0.01*R())*(g?1.5:1),
+    sp:vw*(g?0.75+0.3*R():(0.16+0.3*k)*(0.5+0.5*d)),max:g?9:1.3+1.4*R()}}
+function drawWind(p,lv,w,vx,vy,vw,vh,below){
+  const P=WISPS[p.i]||WISPS[0],dt=clamp(time-P.last,0,0.1);P.last=time;
+  const k=clamp(Math.abs(w)/300,0,1.3),dir=Math.sign(w)||1,col=lv.dunes?[255,246,228]:lv.snow?[236,244,255]:[255,255,255],Lw=P.l;
+  if(dt>0){let amb=0;for(const q of Lw)if(!q.g)amb++;
+    for(let n=Math.round(28*Math.min(1,k*1.2));amb<n;amb++)Lw.push(newWisp(0,dir,k,vw,vh,lv.dunes));
+    if(windTurn&&P.turn!==windTurn){P.turn=windTurn;for(let i=0;i<18;i++)Lw.push(newWisp(1,windTurn.dir,k,vw,vh,lv.dunes))}}
+  ctx.lineCap='butt'; // (round caps overlap at the joints and show as beads along the faded line)
+  for(let j=Lw.length-1;j>=0;j--){const q=Lw[j];q.life+=dt;q.x+=q.dir*q.sp*dt;
+    const out=q.dir>0?q.x-q.len>vw:q.x+q.len<0;if(q.life>q.max||out||(q.g&&q.life>0.5&&(q.dir>0?q.x<-vw:q.x>2*vw))){Lw.splice(j,1);continue}
+    // fade in and out; ambient wisps also fade when the wind drops
+    let a=Math.min(1,q.life/0.3,(q.max-q.life)/0.4)*(q.g?0.6:0.42*Math.min(1,k*1.6))*(0.45+0.55*q.d)*(lv.dunes?1.35:1);
+    if(q.g)a*=clamp(Math.min(q.x+vw*0.1,vw*1.1-q.x)/(vw*0.15),0,1)*clamp(1-(windTurn?0:0.6),0.4,1);
+    if(a<0.01)continue;
+    const N=12,hx=vx+q.x,hy=vy+q.y+Math.sin(time*0.9+q.ph)*q.amp*2,pts=[];
+    for(let i=0;i<=N;i++){const s=i/N;pts.push([hx-q.dir*q.len*s,hy+q.amp*(0.3+s)*Math.sin(q.ph+s*q.fq-time*5)])}
+    ctx.lineWidth=(1+1.6*q.d)*(q.g?1.5:1);
+    for(let i=0;i<N;i++){const A=pts[i],B=pts[i+1];if(below(A[0],A[1])||below(B[0],B[1]))continue;
+      ctx.strokeStyle=css(col,a*Math.pow(1-i/N,1.3));ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke()}
+    if(q.c){ // a curl at the head: the line runs on, rolls up over the top and back, growing as the wisp travels
+      const r=q.len*0.07,th=1.6*Math.PI*Math.min(1,q.life/1.2);let X=hx,Y=hy;
+      for(let i=1;i<=10;i++){const u=th*i/10,nx=hx+q.dir*r*Math.sin(u),ny=hy-r+r*Math.cos(u);
+        if(!below(nx,ny)&&!below(X,Y)){ctx.strokeStyle=css(col,a*(1-0.6*i/10));ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(nx,ny);ctx.stroke()}X=nx;Y=ny}}}
 }
 // geysers, drawn flush with the track (a rider rolls straight over them, so nothing sticks up): a vent opening in the
 // ground. Below the surface a small glowing shaft runs down into the rock; on the surface the track's edge glows hot
@@ -2141,7 +2190,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   layer(0.45,midFn,320,mix(pal.mid,top,0.12+altK*0.5));
   drawBirds(vx,vy,vw,vh,cam,z,gC,pal,top,true);
   if(lv.lava)drawEmbers(vx,vy,vw,vh,cam,z);
-  if(lv.dunes)drawSand(vx,vy,vw,vh,cam,z);
+  if(lv.dunes)drawSand(vx,vy,vw,vh,cam,z,state==='play'?windAt(lv,levelT):0);
   if(lv.snow)drawSnowfall(vx,vy,vw,vh,cam,z);
 
   const wL=cam.x-vw/2/z,wR=cam.x+vw/2/z;
@@ -2272,21 +2321,9 @@ function drawView(p,vx,vy,vw,vh,opt={}){
         ctx.strokeStyle=css(col);ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx-dx,sy-dy);ctx.lineTo(sx+dx,sy+dy);ctx.stroke();
         ctx.fillStyle=css(col,.25);ctx.beginPath();ctx.arc(sx,sy,12,0,TAU);ctx.fill()}}}
 
-  if(lv.wind&&inGame()){ // faint streaks drifting with the wind
-    // (owner playtest: at 1 px and about 7 % they were close to invisible; now 2 px, up to 20 %, and never over the ground)
-    const w=state==='play'?lv.wind(levelT):0,k=Math.abs(w)/340;
+  if(hasWind(lv)&&inGame()){ // the wind you can see (drawWind): never over the ground
     const below=(x,y)=>y>SY(ground(cam.x+(x-vx-vw/2-shx)/z))-3; // is this screen point on or under the ground?
-    if(k>0.05){ctx.lineWidth=2;ctx.lineCap='round';
-      for(const s of STREAKS){
-        const f=mod(s.u+windOff*s.sp/vw,1),x=vx+f*vw,y=vy+s.v*vh,l=s.len*(0.5+k)*Math.sign(w),edge=Math.min(f,1-f)*8;
-        if(below(x,y)||below(x-l,y))continue;
-        ctx.strokeStyle=css([255,255,255],0.2*Math.min(1,k*2.5)*Math.min(1,edge));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}
-    if(windTurn){ // the gust: long bright streaks scattered over the whole view, all blowing across in the new direction
-      // (each at its own place and speed, so they don't line up; owner: a vertical line of gusts looked wrong)
-      const u=windTurn.t/WIND_TURN_T,d=windTurn.dir,a=Math.sin(Math.PI*Math.min(1,u*1.1));
-      ctx.lineCap='round';
-      for(const g of GUSTS){const f=d>0?g.x+u*g.sp:1-g.x-u*g.sp,x=vx+f*vw,y=vy+g.y*vh,l=g.len*d,edge=clamp(Math.min(f+0.1,1.1-f)*5,0,1);if(edge<=0||below(x,y)||below(x-l,y))continue;
-        ctx.lineWidth=g.w;ctx.strokeStyle=css([255,255,255],0.3*a*edge*g.b);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-l,y);ctx.stroke()}}}
+    drawWind(p,lv,state==='play'?windAt(lv,levelT):0,vx,vy,vw,vh,below)}
   for(const q of particles){const a=clamp(q.life/q.max,0,1);ctx.fillStyle=css(q.col,a);const s=Math.max((q.sz||3)*z*(q.sz?0.5+0.5*a:1),1.5);ctx.fillRect(SX(q.x)-s/2,SY(q.y)-s/2,s,s)}
 
   for(const q of players){if(!q.joined||(fusion&&fusion.merged))continue;
@@ -2483,10 +2520,10 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
       drawPartnerHint(p,o,cx,cy,vx,vy,vw,vh,SX(p.x),SY(p.y));
     }
   }else if(online()&&inGame()){ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.6)';ctx.font=FONT(600,13);ctx.fillText(t('Partner not connected'),narrow?vx+vw-16:rx,ry1)}
-  if(lv.wind&&state==='play'){const w=lv.wind(levelT),n=Math.round(Math.abs(w)/110);
+  if(hasWind(lv)&&state==='play'){const w=windAt(lv,levelT),n=Math.round(Math.abs(w)/110);
     ctx.textAlign='right';ctx.fillStyle='rgba(238,242,255,.8)';ctx.font=FONT(600,13);
     if(windTurn){const a=Math.min(1,(WIND_TURN_T-windTurn.t)*2);ctx.globalAlpha=a;ctx.fillStyle='#ffd27a';ctx.font=FONT(700,15);
-      ctx.fillText(t('Wind turns')+' '+(windTurn.dir>0?'→':'←'),narrow?vx+vw-16:rx,ry2);ctx.globalAlpha=1}
+      ctx.fillText(t(windTurn.gust?'Gust':'Wind turns')+' '+(windTurn.dir>0?'→':'←'),narrow?vx+vw-16:rx,ry2);ctx.globalAlpha=1}
     else ctx.fillText(t('Wind')+' '+(n?(w>0?'→'.repeat(n):'←'.repeat(n)):t('calm')),narrow?vx+vw-16:rx,ry2)}
   if(p.pop){ // light and small: fades in, drifts up a little, fades out
     const age=(p.pop.m??=p.pop.t)-p.pop.t;
