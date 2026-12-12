@@ -752,11 +752,11 @@ function shieldsMake(c){
     if(Math.abs(x)<lim)a.push({id:'h'+c,x,y,ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
   return a;
 }
-// launch springs (levels with `launch`): a glowing blue sphere resting in the very bottom of a swell. Rolling (or
+// launch springs (levels with `launch`): a soft, see-through blue sphere of light resting in the very bottom of a swell. Rolling (or
 // skimming) into it throws you off the ground: forward the
 // way you are going (toward the partner if you are almost still) and steeply up, faster the faster you came.
 // Rare: about one per 40000 of ground, and only in real troughs (the swell around it at least 140 deep).
-const LPC=9000,LAUNCHC=[110,190,255],LAUNCH_ADD=1500,LAUNCH_ANG=0.7,LAUNCH_R=55,launchCache=new Map();
+const LPC=9000,LAUNCHC=[130,196,255],LAUNCH_ADD=1500,LAUNCH_ANG=0.7,LAUNCH_R=55,launchCache=new Map();
 const launchesIn=c=>chunkCache(launchCache,c,launchesMake);
 function launchesMake(c){
   const lv=L(),r=chunkRng(0x1a7c,c),lim=lv.dist/2-3000,a=[];
@@ -2068,67 +2068,30 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.lineWidth=Math.max(1,r*0.07);ctx.strokeStyle=css(SHIELDC,0.5);ctx.beginPath();ctx.arc(sx,sy,r*1.45*pu,-rot*0.7,-rot*0.7+TAU*0.7);ctx.stroke();
     ctx.restore()}
 
-  // launch springs: a blue sphere of light resting in the bottom of the swell, lit from the upper left, with an orbit
-  // ring and a spark running round it, chevrons rising inside and a soft glow on the ground under it
+  // launch springs: drawn like the shield globes and bubbles, all light and no solid paint: a soft cool halo, a
+  // see-through sphere with a thin bright rim, a small bright core low inside it, and faint rings of light that rise
+  // through it and fade at the top (it lifts you); a soft glow on the ground where it rests
   for(let c=Math.floor(wL/LPC)-1;c<=Math.floor(wR/LPC)+1;c++)for(const o of launchesIn(c)){
     if(collected.has(o.id))continue;
-    const pu=1+0.05*Math.sin(time*3+o.ph),r=Math.max(LAUNCH_R*z,7)*pu,sx=SX(o.x),sy=SY(o.y+LAUNCH_R+Math.sin(time*1.6+o.ph)*6),gy=SY(o.y),mg=r*4;
+    const pu=1+0.05*Math.sin(time*2.6+o.ph),r=Math.max(LAUNCH_R*z,7)*pu,sx=SX(o.x),sy=SY(o.y+LAUNCH_R+Math.sin(time*1.6+o.ph)*6),gy=SY(o.y),mg=r*4;
     if(sx<vx-mg||sx>vx+vw+mg||sy<vy-mg||sy>vy+vh+mg)continue;
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
-    let g=ctx.createRadialGradient(sx,gy,0,sx,gy,r*2.4);g.addColorStop(0,css(LAUNCHC,0.35));g.addColorStop(1,css(LAUNCHC,0)); // glow on the ground
-    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(sx,gy,r*2.4,r*0.7,0,0,TAU);ctx.fill();
-    g=ctx.createRadialGradient(sx,sy,r*0.6,sx,sy,r*3.2);g.addColorStop(0,css(LAUNCHC,0.32*pu));g.addColorStop(0.4,css(LAUNCHC,0.1));g.addColorStop(1,css(LAUNCHC,0)); // halo
+    let g=ctx.createRadialGradient(sx,gy,0,sx,gy,r*2);g.addColorStop(0,css(LAUNCHC,0.2));g.addColorStop(1,css(LAUNCHC,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(sx,gy,r*2,r*0.5,0,0,TAU);ctx.fill();
+    g=ctx.createRadialGradient(sx,sy,0,sx,sy,r*3.2);g.addColorStop(0,css(LAUNCHC,0.36));g.addColorStop(0.32,css(LAUNCHC,0.14));g.addColorStop(1,css(LAUNCHC,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*3.2,0,TAU);ctx.fill();
-    const tilt=-0.35,a=time*2.2+o.ph,orb=(lw,al,from,to)=>{ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.4),al);ctx.lineWidth=lw;ctx.beginPath();ctx.ellipse(sx,sy,r*1.55,r*0.42,tilt,from,to);ctx.stroke()};
-    orb(Math.max(1,r*0.07),0.35,Math.PI,TAU); // back half of the orbit ring, behind the sphere
-    ctx.restore();ctx.save();
-    g=ctx.createRadialGradient(sx-r*0.35,sy-r*0.4,r*0.05,sx,sy,r); // the sphere itself, solid, with a bright highlight
-    g.addColorStop(0,'rgba(245,251,255,1)');g.addColorStop(0.35,css(mix(LAUNCHC,[255,255,255],0.35)));g.addColorStop(0.8,css(LAUNCHC,0.95));g.addColorStop(1,css(mix(LAUNCHC,[30,60,160],0.5),0.9));
+    g=ctx.createRadialGradient(sx,sy+r*0.3,0,sx,sy,r);g.addColorStop(0,css(LAUNCHC,0.22));g.addColorStop(0.75,css(LAUNCHC,0.08));g.addColorStop(1,css(LAUNCHC,0.2));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.fill();
-    ctx.clip();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round'; // chevrons rising through it
-    for(let k=0;k<2;k++){const h=(time*0.9+k/2+o.ph)%1,cy=sy+r*(0.7-h*1.4),cw=r*0.45;
-      ctx.strokeStyle=css([255,255,255],Math.sin(h*Math.PI)*0.85);ctx.lineWidth=Math.max(1.2,r*0.14);
-      ctx.beginPath();ctx.moveTo(sx-cw,cy+cw*0.55);ctx.lineTo(sx,cy);ctx.lineTo(sx+cw,cy+cw*0.55);ctx.stroke()}
-    ctx.restore();ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
-    ctx.strokeStyle=css([220,240,255],0.5);ctx.lineWidth=Math.max(1,r*0.06);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke(); // rim light
-    orb(Math.max(1.2,r*0.09),0.85,0,Math.PI); // front half of the orbit ring
-    const ex=Math.cos(a)*r*1.55,ey=Math.sin(a)*r*0.42,px=sx+ex*Math.cos(tilt)-ey*Math.sin(tilt),py=sy+ex*Math.sin(tilt)+ey*Math.cos(tilt),front=Math.sin(a)>0;
-    if(front||Math.hypot(px-sx,py-sy)>r){ctx.fillStyle='rgba(255,255,255,0.95)';ctx.beginPath();ctx.arc(px,py,Math.max(1.5,r*0.11),0,TAU);ctx.fill()} // the spark, hidden behind the sphere
-    ctx.fillStyle=css([225,242,255],0.8); // sparks drifting up off the top
-    for(let k=0;k<5;k++){const h=(time*(0.4+k*0.09)+k*0.41+o.ph)%1;ctx.globalAlpha=(1-h)*0.8;
-      ctx.beginPath();ctx.arc(sx+Math.sin(time*2+k*2.1)*r*0.6,sy-r-h*r*4,Math.max(1,r*0.07),0,TAU);ctx.fill()}
-    ctx.restore()}
-  // geysers: a vent of dark rock with a glowing mouth; erupting, a column of lava and steam. While it refills (after an
-  // eruption) the mouth is dark and brightens again, so you can see when it's ready
-  if(lv.geysers)for(let c=Math.floor(wL/GYC)-1;c<=Math.floor(wR/GYC)+1;c++)for(const o of geysersIn(c)){
-    const sx=SX(o.x),sy=SY(o.y),u=Math.max(z,0.12),R=90*u;if(sx<vx-R*4||sx>vx+vw+R*4)continue;
-    const e=geyErupt.has(o.id)?time-geyErupt.get(o.id):1e9,ready=clamp((e-GEY_T)/(GEY_CD-GEY_T),0,1),pul=0.75+0.25*Math.sin(time*3+o.ph);
-    ctx.save();
-    if(e<GEY_T){ // the eruption: a tall wobbling column that shoots up fast and then sinks
-      const k=e/GEY_T,H=1100*u*Math.min(1,e*7)*(1-k*k),w=(34+20*k)*u;
-      ctx.globalCompositeOperation='lighter';
-      let g=ctx.createRadialGradient(sx,sy,0,sx,sy,R*3.2);g.addColorStop(0,css(GEYC,0.5*(1-k)));g.addColorStop(1,css(GEYC,0));
-      ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,R*3.2,0,TAU);ctx.fill();
-      if(H>4){g=ctx.createLinearGradient(0,sy,0,sy-H);g.addColorStop(0,css([255,240,190],0.95*(1-k*0.6)));g.addColorStop(0.35,css(GEYC,0.75*(1-k*0.5)));g.addColorStop(1,css(GEYC,0));
-        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-w*0.7,sy);
-        for(let j=1;j<=10;j++){const f=j/10;ctx.lineTo(sx-w*(0.7+0.9*f)+Math.sin(time*14+j*1.7)*6*u,sy-H*f)}
-        for(let j=10;j>=1;j--){const f=j/10;ctx.lineTo(sx+w*(0.7+0.9*f)+Math.sin(time*13+j*2.3)*6*u,sy-H*f)}
-        ctx.closePath();ctx.fill()}
-      ctx.globalCompositeOperation='source-over';
-      for(let i=0;i<6;i++){const f=(e*0.9+i/6)%1;ctx.fillStyle=css([235,225,225],0.1*(1-f)*(1-k));
-        ctx.beginPath();ctx.arc(sx+Math.sin(i*2.1+time)*40*u*f,sy-H*(0.4+0.6*f),(40+80*f)*u,0,TAU);ctx.fill()}
-    }else{ // idle: thin wisps of steam
-      for(let i=0;i<3;i++){const f=(time*0.35+i/3+o.ph)%1;ctx.fillStyle=css([230,215,210],0.07*(1-f)*ready);
-        ctx.beginPath();ctx.arc(sx+Math.sin(time*0.8+i*2)*10*u+f*20*u,sy-12*u-f*200*u,(10+f*30)*u,0,TAU);ctx.fill()}}
-    ctx.globalCompositeOperation='lighter'; // glow on the ground around the vent, so it can be seen from far out
-    let g=ctx.createRadialGradient(sx,sy,0,sx,sy,R*2);g.addColorStop(0,css(GEYC,(0.15+0.3*ready)*pul));g.addColorStop(1,css(GEYC,0));
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,R*2,0,TAU);ctx.fill();
-    ctx.globalCompositeOperation='source-over';
-    // the cone of rock, sitting on the ground along its slope, with the glowing mouth on top
-    const ga=Math.atan(slope(o.x));ctx.translate(sx,sy);ctx.rotate(-ga);
-    ctx.fillStyle='#1a1110';ctx.beginPath();ctx.moveTo(-R,6*u);ctx.quadraticCurveTo(-R*0.45,-8*u,-R*0.3,-38*u);ctx.lineTo(R*0.3,-38*u);ctx.quadraticCurveTo(R*0.45,-8*u,R,6*u);ctx.closePath();ctx.fill();
-    ctx.strokeStyle=css(mix(GEYC,[60,30,20],0.55),0.8);ctx.lineWidth=Math.max(1,3*u);ctx.stroke();
-    ctx.fillStyle=css(mix([70,25,15],[255,215,140],ready*pul),1);ctx.beginPath();ctx.ellipse(0,-38*u,R*0.3,8*u,0,0,TAU);ctx.fill();
+    for(let k=0;k<3;k++){const h=(time*0.55+k/3+o.ph)%1,yy=r*(0.85-h*1.7),w=Math.sqrt(Math.max(0,r*r-yy*yy)); // rising rings
+      ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.4),Math.sin(h*Math.PI)*0.55);ctx.lineWidth=Math.max(1,r*0.06);
+      ctx.beginPath();ctx.ellipse(sx,sy+yy,w,w*0.22,0,0,TAU);ctx.stroke()}
+    g=ctx.createRadialGradient(sx,sy+r*0.25,0,sx,sy+r*0.25,r*0.4);g.addColorStop(0,'rgba(240,248,255,0.95)');g.addColorStop(0.5,css(LAUNCHC,0.6));g.addColorStop(1,css(LAUNCHC,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy+r*0.25,r*0.4,0,TAU);ctx.fill();
+    ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.3),0.85);ctx.lineWidth=Math.max(1.4,r*0.08);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.55)';ctx.beginPath();ctx.arc(sx-r*0.35,sy-r*0.4,r*0.17,0,TAU);ctx.fill(); // the same small highlight as a bubble's
+    ctx.fillStyle=css([225,242,255],0.8); // a few motes drifting up off the top
+    for(let k=0;k<4;k++){const h=(time*(0.35+k*0.08)+k*0.41+o.ph)%1;ctx.globalAlpha=(1-h)*0.6;
+      ctx.beginPath();ctx.arc(sx+Math.sin(time*1.6+k*2.1)*r*0.5,sy-r-h*r*3,Math.max(1,r*0.06),0,TAU);ctx.fill()}
     ctx.restore()}
   for(const q of players)if(q.lring>0){const k=q.lring/0.6,sx=SX(q.lx),sy=SY(q.ly); // the sphere bursts when it throws someone
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=css(LAUNCHC,k);ctx.lineWidth=Math.max(2,14*z*k);
