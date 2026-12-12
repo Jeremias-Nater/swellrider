@@ -1105,7 +1105,7 @@ function requestRestart(){if(!inGame()||!isAuth())return;setPaused(false);nextLe
 function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaused(false);nextLevel(li+1)}
 
 /* ---------- physics ---------- */
-const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.4,GLIDE_DRAIN=39,GLIDE_START=5.2,GLIDE_MIN=10.4,BOOST_ACC=1300,AIR_PUSH=338,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
+const G=1100,STEP=1/240,GLIDE_G=0.4,GLIDE_DRAIN=39,GLIDE_START=5.2,GLIDE_MIN=10.4,BOOST_ACC=1300,AIR_PUSH=338,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
 // and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
 let windX=0,windSgn=0,windTurn=null,gustOn=false;const WIND_TURN_T=2.2;
@@ -1136,7 +1136,7 @@ function step(p,dt){
   if(p.grounded&&Math.abs(p.vx)<CRAWL){const o=players[1-p.i];const dir=Math.sign((o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x)||1;p.vx+=dir*PULL_ACC*dt}
   if(Math.abs(p.vx)>40)p.face=p.vx>0?1:-1;
   p.vx*=1-0.008*dt;p.vy*=1-0.008*dt;
-  const sp=Math.hypot(p.vx,p.vy);if(sp>VMAX){p.vx*=VMAX/sp;p.vy*=VMAX/sp}
+  // no top speed (owner): only drag, ground friction and landings slow you; boost stops adding above BOOST_CAP
   p.x+=p.vx*dt;p.y+=p.vy*dt;
 
   const gy=ground(p.x),s=slope(p.x),nl=Math.hypot(s,1),was=p.grounded;
