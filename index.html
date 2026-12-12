@@ -402,6 +402,7 @@ const DE={
   'Nobody else is in this game':'Sonst ist niemand in diesem Spiel',
   'Revived!':'Wiederbelebt!','Absorbed!':'Abgefangen!','Shield':'Schild',
   'Launch!':'Katapult!','Geyser!':'Geysir!',
+  'Heavy Dunes':'Schwere Dünen','Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.':'Die Schwerkraft ist dreimal so stark. Die Dünen sind flach und lang: drück an jedem Hang voll nach unten, und du hebst kaum vom Sand ab.',
   'Lava Fields':'Lavafelder','Lava glows in the valleys all around, but your track is solid rock. Roll over a geyser and it blasts you into the sky.':'Ringsum glüht Lava in den Tälern, doch deine Bahn ist fester Fels. Roll über einen Geysir, und er schiesst dich in den Himmel.',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   'Finish this level to unlock the next':'Schaff zuerst dieses Level','Tap to start':'Tippen zum Starten','Press any button to start':'Drück eine Taste zum Starten',
@@ -459,6 +460,7 @@ const BIO=[
  {top:'#17220f',bot:'#a8b75e',far:'#4c5c2c',mid:'#33421e',g1:'#4a6328',g2:'#0e1508',edge:'#e2ff8f'},
  {top:'#04060d',bot:'#1b2446',far:'#141b36',mid:'#0f1530',g1:'#1d2750',g2:'#060912',edge:'#8fb3ff'},
  {top:'#140707',bot:'#8a3420',far:'#3a1813',mid:'#22100d',g1:'#2c1c19',g2:'#080404',edge:'#ffa05a'}, // volcanic: smoky red sky, black basalt
+ {top:'#24304f',bot:'#f2c27e',far:'#c98f55',mid:'#b0743f',g1:'#e0aa62',g2:'#6a3c1a',edge:'#fff1c4'}, // dunes: dusk-blue sky over hot sand
 ].map(b=>{const o={};for(const k of KEYS)o[k]=hex(b[k]);return o});
 const wave=(x,L,A,ph=0)=>A*Math.sin(x*TAU/L+ph);
 const gauss=(x,c,w,h)=>h*Math.exp(-(((x-c)/w)**2));
@@ -535,6 +537,10 @@ const LEVELS=[
   tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
+ // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
+ // "a sand dunes theme"). Low swells keep the landings bearable; strong gravity makes every dive pull hard.
+ {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.',dist:700000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:85,dunes:1,
+  ground:x=>wave(x,2400,40)+wave(x,9600,60,1)+wave(x,32000,80,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
   ground:skyGround},
@@ -577,6 +583,7 @@ const SCENERY=[
   {kinds:['factory','factory','fire'],birds:1,beam:[225,255,140]},// olive
   {kinds:['fire','beam','beam'],birds:0.5,beam:[140,185,255]},    // night
   {kinds:['volcano','volcano','fire'],birds:0.15,beam:[255,140,70]}, // volcanic
+  {kinds:['pyramid','pyramid','fire'],birds:0.3,beam:[255,200,120]}, // dunes
 ];
 const FARF=0.2,SC_CH=8500,BIRD_CH=26000,sceneCache=new Map(),birdCache=new Map();
 // rare on purpose (owner: "way more rare"): a chance per chunk, and never two close together
@@ -646,6 +653,14 @@ function drawScenery(vx,vy,vw,vh,cam,z,gC,pal,top){
       ctx.fillStyle=css([255,200,110],0.85*fl);ctx.beginPath();ctx.ellipse(x,cy+2*u,30*u,7*u,0,0,TAU);ctx.fill();
       for(let i=0;i<6;i++){const tt=(time*0.6+i/6+ph)%1,px=x+Math.sin(i*2.7)*60*u*tt,py=cy-tt*120*u+tt*tt*110*u;
         ctx.fillStyle=css([255,180,90],0.8*(1-tt));ctx.fillRect(px,py,Math.max(1,3*u),Math.max(1,3*u))}
+    }else if(ft.kind==='pyramid'){ // an old pyramid half sunk in the sand: a sunlit face and a shaded one, a smaller one beside it, heat shimmer at the foot
+      const lit=mix(mix(pal.far,[255,236,190],0.35),top,0.25),shade=mix(pal.far,[0,0,0],0.3);
+      for(const [dx,s] of [[150,0.55],[0,1]]){const px=x+dx*u,b=170*u*s,h=150*u*s;
+        ctx.fillStyle=css(lit);ctx.beginPath();ctx.moveTo(px-b,y+20*u);ctx.lineTo(px,y+20*u-h);ctx.lineTo(px+b*0.18,y+20*u);ctx.closePath();ctx.fill();
+        ctx.fillStyle=css(shade);ctx.beginPath();ctx.moveTo(px+b*0.18,y+20*u);ctx.lineTo(px,y+20*u-h);ctx.lineTo(px+b,y+20*u);ctx.closePath();ctx.fill();
+        ctx.strokeStyle=css(mix(lit,[255,255,255],0.3),0.35);ctx.lineWidth=Math.max(1,1.5*u);
+        for(let k=1;k<5;k++){const f=k/5;ctx.beginPath();ctx.moveTo(px-b*(1-f),y+20*u-h*f);ctx.lineTo(px+b*0.18*(1-f),y+20*u-h*f);ctx.stroke()}}
+      ctx.fillStyle=css(mix(pal.far,top,0.2));ctx.beginPath();ctx.ellipse(x+40*u,y+22*u,260*u,22*u,0,0,TAU);ctx.fill(); // sand drifted against the foot
     }else if(ft.kind==='factory'){ // a works with a big turning gear, lit windows and a smoking chimney
       const gx=x-120*u,gy=y-78*u,R=58*u,rot=time*0.35+ph;
       ctx.globalCompositeOperation='source-over';
@@ -765,7 +780,7 @@ function launchesMake(c){
     // roll downhill to the bottom of the swell (but not far: a long slope like The Basin's is no swell bottom)
     for(let i=0;i<300&&Math.abs(x-x0)<4000;i++){const s=slope(x);if(Math.abs(s)<0.002)break;x-=Math.sign(s)*Math.min(40,Math.abs(s)*400+2)}
     const gy=ground(x);let hl=-1e9,hr=-1e9;for(let u=100;u<=1800;u+=100){hl=Math.max(hl,ground(x-u));hr=Math.max(hr,ground(x+u))}
-    if(Math.abs(slope(x))<0.02&&Math.min(hl,hr)-gy>140&&Math.abs(x)<lim)a.push({id:'l'+c,x,y:gy,ph:r()*TAU})}
+    if(Math.abs(slope(x))<0.02&&Math.min(hl,hr)-gy>(lv.launchRise||140)&&Math.abs(x)<lim)a.push({id:'l'+c,x,y:gy,ph:r()*TAU})}
   return a;
 }
 // geysers (levels with `geysers`): a vent of dark rock on the track with a glowing mouth. Rolling over one (on or just
@@ -1937,6 +1952,12 @@ function drawEmbers(vx,vy,vw,vh,cam,z){ // sparks rising from the lava, drifting
     const f=0.5+0.5*Math.sin(time*(3+c*4)+a*20),s=1.4+2.2*c;ctx.fillStyle=css(c<0.3?[255,215,140]:LAVAC,(0.25+0.5*f)*(0.4+0.6*(sy-vy)/vh));ctx.fillRect(sx,sy,s,s)}
   ctx.restore();
 }
+// Heavy Dunes: fine sand blowing across the view, low and fast, thicker near the bottom (small rects, no big fills)
+const SAND=Array.from({length:60},()=>[Math.random(),Math.random(),Math.random()]),SANDC=[255,226,170];
+function drawSand(vx,vy,vw,vh,cam,z){
+  for(const [a,b,c] of SAND){const W=vw*1.3,sx=vx-vw*0.15+mod(a*W-time*(160+260*c)-cam.x*z*(0.15+0.25*c),W),sy=vy+vh*(0.35+0.65*Math.sqrt(b))+Math.sin(time*(1.5+c*2)+a*30)*10;
+    ctx.fillStyle=css(SANDC,(0.2+0.35*c)*(0.4+0.6*b));ctx.fillRect(sx,sy,6+16*c,1+c*1.5)}
+}
 function drawView(p,vx,vy,vw,vh,opt={}){
   ctx.save();ctx.beginPath();ctx.rect(vx,vy,vw,vh);ctx.clip();
   const lv=L(),cam=p.cam,z=cam.z,pal=BIO[lv.biome],gC=Number.isFinite(cam.g)?cam.g:ground(cam.x);
@@ -1980,6 +2001,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
   layer(0.45,midFn,320,mix(pal.mid,top,0.12+altK*0.5));
   drawBirds(vx,vy,vw,vh,cam,z,gC,pal,top,true);
   if(lv.lava)drawEmbers(vx,vy,vw,vh,cam,z);
+  if(lv.dunes)drawSand(vx,vy,vw,vh,cam,z);
 
   const wL=cam.x-vw/2/z,wR=cam.x+vw/2/z;
   const cloudCol=mix(pal.bot,[255,255,255],0.55);
