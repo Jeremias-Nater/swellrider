@@ -572,9 +572,9 @@ const SCENERY=[
 ];
 const FARF=0.2,SC_CH=8500,BIRD_CH=26000,sceneCache=new Map(),birdCache=new Map();
 // rare on purpose (owner: "way more rare"): a chance per chunk, and never two close together
-const featRoll=c=>{const r=rng((c*2654435761)^(li*40503+0x51ce));r();r();return r},
+const featRoll=c=>chunkRng(0x51ce,c),
   featAt=c=>featRoll(c)()<0.09,
-  swarmRoll=c=>{const r=rng((c*2246822519)^(li*9176+0xb1d5));r();r();return r},
+  swarmRoll=c=>chunkRng(0xb1d5,c),
   swarmAt=c=>swarmRoll(c)()<0.05*SCENERY[L().biome].birds;
 function sceneryIn(c){ // far-hill chunk c (in far-layer units): one feature or none, on a hilltop
   const key=li+':'+c;if(sceneCache.has(key))return sceneCache.get(key);
@@ -676,56 +676,73 @@ const farFn=x=>300*Math.sin(x*0.0007+3)+150*Math.sin(x*0.0019+1)+60*Math.sin(x*0
 const midFn=x=>220*Math.sin(x*0.0012+5)+90*Math.sin(x*0.0035+2)+30*Math.sin(x*0.009);
 
 function rng(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296}}
+// Level seeds: everything placed in a level (bubbles, shield globes, feather clouds, far scenery, bird swarms) follows
+// fixed rules from the level's seed and the chunk of the world, so any client works out the same things on demand,
+// only for the chunks near a camera, with nothing sent or stored. The seed comes from the level's fixed id (so
+// reordering levels moves nothing), or from `seed` in LEVELS to pick another layout; each loop gets a new one.
+const hash32=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+const mix32=(a,b)=>{let h=Math.imul((a^Math.imul(b,0x9e3779b1))>>>0,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return h>>>0};
+const levelSeed=i=>{const lv=LEVELS[mod(i,LEVELS.length)];return hash32(String(lv.seed??lv.id)+'#'+Math.floor(i/LEVELS.length))};
+let seedLi=-1,seedV=0;
+const SEED=()=>seedLi===li?seedV:(seedLi=li,seedV=levelSeed(li));
+// the random stream for one chunk of one kind of thing (salt) in the current level
+const chunkRng=(salt,c)=>rng(mix32(mix32(SEED(),salt),c|0));
 const CH=900,CC=1600,orbCache=new Map(),cloudCache=new Map(),collected=new Set();
 // three sizes of bubble: small, medium, big (radius, energy). Small and big give what the two old sizes gave
 // (owner tried halved gains and disliked them).
 const ORB_T=[{rad:27,e:5},{rad:39,e:10},{rad:57,e:15}]; // 3x the old sizes (owner: at true size they were tiny); the catch reach grows with them
 const orbOf=(id,x,y,t,ph)=>({id,x,y,t,big:t===2,rad:ORB_T[t].rad,e:ORB_T[t].e,ph});
-function orbsIn(c){
-  let a=orbCache.get(c);if(a)return a;
-  if(orbCache.size>600)orbCache.clear();
-  const lv=L(),r=rng(Math.imul(c,2654435761)^Math.imul(li+7,97531));a=[];
+// Caches of what the seed placed, per chunk. They only save work (the same chunk always comes out the same), are
+// dropped when the seed changes, and hold a whole level's chunks, so a far camera never makes them refill.
+let cacheSeed=-1;
+function chunkCache(m,c,make){
+  const sd=SEED();if(sd!==cacheSeed){cacheSeed=sd;orbCache.clear();shieldCache.clear();featherCache.clear();launchCache.clear()}
+  let a=m.get(c);if(a)return a;
+  if(m.size>2000)m.clear();
+  a=make(c);m.set(c,a);return a;
+}
+const orbsIn=c=>chunkCache(orbCache,c,orbsMake);
+function orbsMake(c){
+  const lv=L(),r=chunkRng(0x0b5,c),a=[];
   const lim=lv.dist/2+3000,n=lv.orbs??3,hi=lv.orbHigh||1300;let k=0;
   // one even spread from just above the track up into the sky: most bubbles low, thinning out with height
   // (u^orbPow, 2.6 unless the level says otherwise), with no gap between the track and the sky; the higher, the
   // bigger they tend to be. The top scales with the level's swells (orbHigh) and its gravity (half gravity flies
   // higher), unless the level sets it (orbTop). Sky Orchard fills the whole sky: 3 per chunk, 2400 up, u^1.3.
   const top=lv.orbTop||hi*2.8/Math.sqrt(lv.g||1),pw=lv.orbPow||2.6;
-  for(let i=0;i<n;i++){const x=c*CH+r()*CH,u=r()**pw,q=r(),t=q<0.05+0.6*u?2:q<0.3+0.35*u?1:0,y=ground(x)+(lv.orbLow||110)+u*top;
+  // each bubble gets its own slice of the chunk (n per chunk as before), so they spread evenly and don't pile up
+  for(let i=0;i<n;i++){const x=c*CH+(i+0.1+0.8*r())*CH/n,u=r()**pw,q=r(),t=q<0.05+0.6*u?2:q<0.3+0.35*u?1:0,y=ground(x)+(lv.orbLow||110)+u*top;
     if(Math.abs(x)<lim)a.push(orbOf(c+':'+k,x,y,t,r()*6.28));k++}
-  orbCache.set(c,a);return a;
+  return a;
 }
 // shield globes (levels with `shields`): an orange globe that flies to a rider who comes near; it sits as a glowing
 // rim under the ball and takes the next bad landing for them: the speed is kept and it bursts into sparks
 const SHC=5200,SHIELDC=[255,150,52],SHIELD_PULL=430,shieldCache=new Map(); // SHIELD_PULL: inside this distance the globe flies to the rider (shown as a ring)
-function shieldsIn(c){
-  let a=shieldCache.get(c);if(a)return a;
-  if(shieldCache.size>200)shieldCache.clear();
-  const lv=L(),r=rng(Math.imul(c,1597334677)^Math.imul(li+11,7919)^0x51d0),lim=lv.dist/2-3000;a=[];
+const shieldsIn=c=>chunkCache(shieldCache,c,shieldsMake);
+function shieldsMake(c){
+  const lv=L(),r=chunkRng(0x51d0,c),lim=lv.dist/2-3000,a=[];
   // rare (about one per 32000 of ground) and mostly up where the feather clouds are: 600-1600 above the hilltops
   // around (more on half gravity), so it takes a jump; only one in ten sits low near the track
   if(lv.shields&&r()<0.16){const x=c*SHC+600+r()*(SHC-1200),low=r()<0.1;let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
     const y=low?ground(x)+250+r()*200:top+(600+r()*1000)*(lv.g<1?1/lv.g:1);
     if(Math.abs(x)<lim)a.push({id:'h'+c,x,y,ph:r()*TAU,dx:0,dy:0,vx:0,vy:0,pull:false})}
-  shieldCache.set(c,a);return a;
+  return a;
 }
 // launch springs (levels with `launch`): a glowing blue sphere resting in the very bottom of a swell. Rolling (or
 // skimming) into it throws you off the ground: forward the
 // way you are going (toward the partner if you are almost still) and steeply up, faster the faster you came.
 // Rare: about one per 40000 of ground, and only in real troughs (the swell around it at least 140 deep).
 const LPC=9000,LAUNCHC=[110,190,255],LAUNCH_ADD=1500,LAUNCH_ANG=0.7,LAUNCH_R=55,launchCache=new Map();
-function launchesIn(c){
-  let a=launchCache.get(c);if(a)return a;
-  if(launchCache.size>200)launchCache.clear();
-  const lv=L(),r=rng(Math.imul(c,3266489917)^Math.imul(li+5,4099)^0x1a7c),lim=lv.dist/2-3000;a=[];
-  for(let i=0;i<4;i++)r(); // the first numbers from nearby seeds are alike: warm up
+const launchesIn=c=>chunkCache(launchCache,c,launchesMake);
+function launchesMake(c){
+  const lv=L(),r=chunkRng(0x1a7c,c),lim=lv.dist/2-3000,a=[];
   if(lv.launch&&r()<0.22){
     let x=c*LPC+1500+r()*(LPC-3000);const x0=x;
     // roll downhill to the bottom of the swell (but not far: a long slope like The Basin's is no swell bottom)
     for(let i=0;i<300&&Math.abs(x-x0)<4000;i++){const s=slope(x);if(Math.abs(s)<0.002)break;x-=Math.sign(s)*Math.min(40,Math.abs(s)*400+2)}
     const gy=ground(x);let hl=-1e9,hr=-1e9;for(let u=100;u<=1800;u+=100){hl=Math.max(hl,ground(x-u));hr=Math.max(hr,ground(x+u))}
     if(Math.abs(slope(x))<0.02&&Math.min(hl,hr)-gy>140&&Math.abs(x)<lim)a.push({id:'l'+c,x,y:gy,ph:r()*TAU})}
-  launchCache.set(c,a);return a;
+  return a;
 }
 function launchFx(p,x,y){
   spray(x,y,70,LAUNCHC,1500,7);spray(x,y,30,[225,240,255],1200,5);burst(p.x,p.y,34,LAUNCHC,620);
@@ -735,10 +752,9 @@ function launchFx(p,x,y){
 // natural gravity gets weaker for a while, and holding gravity gets a bit stronger to make up for it.
 // most sit 800-1300 above the local hilltops (a big jump with energy), about one in six lower down
 const CM=6000,FEATHER_LIGHT=0.45,FEATHER_DIVE=0.5,FEATHER_PUSH=300,FEATHER_TIME=9,MOTEC=[226,214,255],featherCache=new Map();
-function feathersIn(c){
-  let a=featherCache.get(c);if(a)return a;
-  if(featherCache.size>200)featherCache.clear();
-  const lv=L(),r=rng(Math.imul(c,2246822519)^Math.imul(li+3,6151)^0xfe47),lim=lv.dist/2-4000;a=[];
+const feathersIn=c=>chunkCache(featherCache,c,feathersMake);
+function feathersMake(c){
+  const lv=L(),r=chunkRng(0xfe47,c),lim=lv.dist/2-4000,a=[];
   if(lv.clouds&&r()<0.85){
     const x=c*CM+800+r()*(CM-1600);let top=-1e9;for(let u=-1500;u<=1500;u+=250)top=Math.max(top,ground(x+u));
     const hk=lv.g<1?1/lv.g:1,low=r()<0.16,rx=650+r()*300,ry=190+r()*60;
@@ -746,7 +762,7 @@ function feathersIn(c){
     const pr=rng(Math.round(x)^0x5eed),puffs=Array.from({length:7},(_,i)=>{const u=(i/6*2-1)*0.78+(pr()-.5)*0.12;return[u,-(1-Math.abs(u))*(0.25+pr()*0.35),(0.42+pr()*0.18)*(1-Math.abs(u)*0.45)]});
     if(Math.abs(x)<lim)a.push({x,y,rx,ry,puffs,ph:r()*TAU,motes:Array.from({length:70},()=>[r()*TAU,Math.sqrt(r()),0.4+r()*0.9,r()*TAU])});
   }
-  featherCache.set(c,a);return a;
+  return a;
 }
 function cloudsIn(c){
   let a=cloudCache.get(c);if(a)return a;
