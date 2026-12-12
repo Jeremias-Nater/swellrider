@@ -891,7 +891,7 @@ function cloudsIn(c){
 
 /* ---------- players + game state ---------- */
 const COLORS=[hex('#6ff2e0'),hex('#ff8fb8')],COLHEX=['#6ff2e0','#ff8fb8'],BOOSTC=hex('#ffd27a');
-const E_MAX=100;
+const E_MAX=150,E_GAIN=0.7,COMBO_MAX=99; // owner: max energy +50%, all energy gains -30%; flow chains keep stacking (was capped at 8)
 function makePlayer(i){return{i,joined:false,pad:null,x:0,y:0,vx:0,vy:0,r:14,grounded:false,airT:0,energy:30,combo:0,face:i?-1:1,
   trail:[],trailB:[],cam:{x:i*5000,y:0,z:.5,g:0,alt:0,sp:0},inp:{dive:0,glide:false},gliding:false,impact:0,hintT:0,pop:null}}
 const players=[makePlayer(0),makePlayer(1)];
@@ -1105,7 +1105,7 @@ function requestRestart(){if(!inGame()||!isAuth())return;setPaused(false);nextLe
 function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaused(false);nextLevel(li+1)}
 
 /* ---------- physics ---------- */
-const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.4,GLIDE_DRAIN=30,GLIDE_START=4,GLIDE_MIN=8,BOOST_ACC=1000,AIR_PUSH=260,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
+const G=1100,STEP=1/240,VMAX=5000,GLIDE_G=0.4,GLIDE_DRAIN=39,GLIDE_START=5.2,GLIDE_MIN=10.4,BOOST_ACC=1300,AIR_PUSH=338,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
 // and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
 let windX=0,windSgn=0,windTurn=null,gustOn=false;const WIND_TURN_T=2.2;
@@ -1123,7 +1123,7 @@ function step(p,dt){
   p.gliding=act;
   if(act){p.energy=Math.max(0,p.energy-GLIDE_DRAIN*dt);if(!p.grounded)g=Gl*GLIDE_G*nat}
   // the first 10% refills on its own (in about 8 s), so riders who don't know flow yet still have a little boost for a climb
-  else if(p.energy<E_MAX*0.1&&state==='play')p.energy=Math.min(E_MAX*0.1,p.energy+1.25*dt);
+  else if(p.energy<E_MAX*0.1&&state==='play')p.energy=Math.min(E_MAX*0.1,p.energy+1.25*E_GAIN*dt);
   p.vy-=g*dt;
   p.vx+=wind*dt;
   if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*clamp(1-Math.abs(p.vx)/BOOST_CAP,0,1)*dt; // the motes also tow you forward
@@ -1202,8 +1202,8 @@ function step(p,dt){
     if(collected.has(o.id))continue;
     const dx=o.x-p.x,dy=o.y-p.y,rr=o.rad+p.r+12;
     if(dx*dx+dy*dy<rr*rr){
-      collected.add(o.id);const e=o.e;
-      p.energy=Math.min(E_MAX,p.energy+e);levelGathered+=e;teamScore+=e;
+      collected.add(o.id);const e=o.e; // gates still count the bubble's full value
+      p.energy=Math.min(E_MAX,p.energy+e*E_GAIN);levelGathered+=e;teamScore+=e;
       if(online())send({k:'orb',id:o.id,e});
       burst(o.x,o.y,[12,20,30][o.t],COLORS[p.i],[260,340,420][o.t]);rumble(p,[.25,.4,.6][o.t],[50,90,140][o.t]);
     }
@@ -1212,8 +1212,8 @@ function step(p,dt){
 function landing(p,imp,s,nl){
   const sp=Math.hypot(p.vx,p.vy)||1,vt=(p.vx+p.vy*s)/nl,ratio=imp/sp,downhill=s*vt<0;
   if(downhill&&ratio<0.42){
-    p.combo=Math.min(p.combo+1,8);
-    const gain=Math.round(2+1.5*p.combo);p.energy=Math.min(E_MAX,p.energy+gain);
+    p.combo=Math.min(p.combo+1,COMBO_MAX);
+    const ge=(2+1.5*p.combo)*E_GAIN,gain=Math.round(ge);p.energy=Math.min(E_MAX,p.energy+ge);
     p.pop={text:(p.combo>1?'Flow ×'+p.combo:t('Smooth'))+'  +'+gain,t:1.3,good:true};
     rumble(p,0.15+p.combo*0.04,60);return true;
   }
@@ -1649,7 +1649,7 @@ function toReady(){
 function hostStart(i){net.ep++;net.rd=false;startLevel(i);showScreen(null)}
 function applyResume(s){
   const me=players[myIdx];
-  me.x=num(s.x);me.y=Math.max(num(s.y),ground(me.x)+me.r);me.vx=num(s.vx);me.vy=num(s.vy);me.energy=clamp(num(s.e),0,E_MAX);me.combo=clamp(num(s.c)|0,0,8);me.shield=s.sh?1:0;
+  me.x=num(s.x);me.y=Math.max(num(s.y),ground(me.x)+me.r);me.vx=num(s.vx);me.vy=num(s.vy);me.energy=clamp(num(s.e),0,E_MAX);me.combo=clamp(num(s.c)|0,0,COMBO_MAX);me.shield=s.sh?1:0;
   me.trail=[];me.trailB=[];me.cam.x=me.x;me.cam.y=me.y;
 }
 function onEv(msg){
@@ -1684,7 +1684,7 @@ function applyRemote(pr,dt){
   else{q.x+=q.vx*dt;q.y+=q.vy*dt;q.x+=(tx-q.x)*0.25;q.y+=(ty-q.y)*0.25}
   q.y=Math.max(q.y,ground(q.x)+q.r*0.9);
   q.vx=num(s.vx);q.vy=num(s.vy);q.grounded=!!s.gr;q.gliding=!!s.gl;q.inp.dive=clamp(num(s.dv),0,1);
-  q.energy=clamp(num(s.e),0,E_MAX);q.combo=clamp(num(s.c)|0,0,8);q.feather=clamp(num(s.f),0,1);if(q.shield&&!s.sh&&inGame())absorbFx(q,1200);q.shield=s.sh?1:0;q.joined=true;q.airT=s.gr?0:1;
+  q.energy=clamp(num(s.e),0,E_MAX);q.combo=clamp(num(s.c)|0,0,COMBO_MAX);q.feather=clamp(num(s.f),0,1);if(q.shield&&!s.sh&&inGame())absorbFx(q,1200);q.shield=s.sh?1:0;q.joined=true;q.airT=s.gr?0:1;
 }
 function followHost(g,at){
   if(!g||typeof g!=='object')return;
