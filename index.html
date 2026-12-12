@@ -1105,7 +1105,7 @@ function requestRestart(){if(!inGame()||!isAuth())return;setPaused(false);nextLe
 function requestSkip(){if(!inGame()||!isAuth()||!isUnlocked(li+1))return;setPaused(false);nextLevel(li+1)}
 
 /* ---------- physics ---------- */
-const G=1100,STEP=1/240,GLIDE_G=0.4,GLIDE_DRAIN=39,GLIDE_START=5.2,GLIDE_MIN=10.4,BOOST_ACC=1300,AIR_PUSH=338,BOOST_CAP=4200,CRAWL=140,PULL_ACC=170;
+const G=1100,STEP=1/240,GLIDE_G=0.4,GLIDE_DRAIN=39,GLIDE_START=5.2,GLIDE_MIN=10.4,BOOST_ACC=1300,AIR_PUSH=338,CRAWL=140,PULL_ACC=170;
 // a wind turn is shown for WIND_TURN_T s: a gust front of bright streaks sweeps across the view in the new direction
 // and the HUD says "Wind turns" with the new arrow (owner: the swings should be more visible when the wind turns)
 let windX=0,windSgn=0,windTurn=null,gustOn=false;const WIND_TURN_T=2.2;
@@ -1126,9 +1126,9 @@ function step(p,dt){
   else if(p.energy<E_MAX*0.1&&state==='play')p.energy=Math.min(E_MAX*0.1,p.energy+1.25*E_GAIN*dt);
   p.vy-=g*dt;
   p.vx+=wind*dt;
-  if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*clamp(1-Math.abs(p.vx)/BOOST_CAP,0,1)*dt; // the motes also tow you forward
+  if(fe>0)p.vx+=p.face*FEATHER_PUSH*fe*dt; // the motes also tow you forward
   if(act){
-    const spd=Math.hypot(p.vx,p.vy),k=1; // full strength at any speed (owner: boost should always work; it used to fade out at BOOST_CAP)
+    const spd=Math.hypot(p.vx,p.vy),k=1; // full strength at any speed (owner: boost should always work; it used to fade out at 4200)
     if(p.grounded){let dx=p.face,dy=0;if(spd>60){dx=p.vx/spd;dy=p.vy/spd}p.vx+=dx*BOOST_ACC*k*dt;p.vy+=dy*BOOST_ACC*k*dt}
     else p.vx+=p.face*AIR_PUSH*k*dt;
   }
@@ -1136,7 +1136,7 @@ function step(p,dt){
   if(p.grounded&&Math.abs(p.vx)<CRAWL){const o=players[1-p.i];const dir=Math.sign((o.joined?o.x:-startSide(p.i)*L().dist/2)-p.x)||1;p.vx+=dir*PULL_ACC*dt}
   if(Math.abs(p.vx)>40)p.face=p.vx>0?1:-1;
   p.vx*=1-0.008*dt;p.vy*=1-0.008*dt;
-  // no top speed (owner): only drag, ground friction and landings slow you; boost stops adding above BOOST_CAP
+  // no top speed (owner): only drag, ground friction and landings slow you; boost, glide, feather tow and launch springs work at any speed
   p.x+=p.vx*dt;p.y+=p.vy*dt;
 
   const gy=ground(p.x),s=slope(p.x),nl=Math.hypot(s,1),was=p.grounded;
@@ -1189,7 +1189,7 @@ function step(p,dt){
     if(collected.has(o.id)||Math.hypot(p.x-o.x,p.y-o.y-LAUNCH_R)>LAUNCH_R+p.r+30)continue;
     // boost along the way the rider is moving (owner's request; a first version threw everyone 40 degrees up). Nearly
     // still: along the ground toward the partner
-    const sp=Math.hypot(p.vx,p.vy),o2=players[1-p.i],v=clamp(sp+LAUNCH_ADD,2300,BOOST_CAP+600);
+    const sp=Math.hypot(p.vx,p.vy),o2=players[1-p.i],v=Math.max(2300,sp+LAUNCH_ADD);
     let ux,uy;if(sp>200){ux=p.vx/sp;uy=p.vy/sp}else{const dir=Math.sign((o2.joined?o2.x:-startSide(p.i)*L().dist/2)-p.x)||p.face,s=slope(p.x),nl=Math.hypot(s,1);ux=dir/nl;uy=dir*s/nl}
     p.vx=ux*v;p.vy=uy*v;if(Math.abs(p.vx)>40)p.face=Math.sign(p.vx);
     collected.add(o.id);p.pop={text:t('Launch!'),t:1.3,good:true,launch:true};p.launched=1;
@@ -1961,7 +1961,7 @@ function predict(p){
   const lv=L(),fe=p.feather||0,g=G*lv.g*(1-FEATHER_LIGHT*fe);
   let x=p.x,y=p.y,vx=p.vx,vy=p.vy;const pts=[],dt=1/40,push=fe>0?p.face*FEATHER_PUSH*fe:0;
   for(let i=0;i<160;i++){
-    vy-=g*dt;vx+=push*clamp(1-Math.abs(vx)/BOOST_CAP,0,1)*dt;x+=vx*dt;y+=vy*dt;if(i%2===1)pts.push(x,y);
+    vy-=g*dt;vx+=push*dt;x+=vx*dt;y+=vy*dt;if(i%2===1)pts.push(x,y);
     const gy=ground(x);if(y-p.r<gy){const s=slope(x);return{pts,x,y:gy,s,good:s*vx<0}}
   }
   return{pts,x:null};
