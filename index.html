@@ -1694,7 +1694,17 @@ function navMove(m,dir){
   if(m.id==='s-board'&&(dir==='l'||dir==='r')){boardStep(dir==='l'?-1:1);return} // left / right change the level
   if(m.id==='s-ready'&&(dir==='l'||dir==='r')&&net&&net.role==='host'){readyStep(dir==='l'?-1:1);return}
   const f=focusables(m),i=curFocus(m);
-  setFocus(m,i+(dir==='u'||dir==='l'?-1:1));
+  // move to the nearest item in that direction (grids like the level picker); when nothing lies that way,
+  // step through the list as before (left / right in a list, wrapping at the ends)
+  const c=f[i]&&f[i].getBoundingClientRect();let best=-1,bs=Infinity;
+  if(c){const cx=c.left+c.width/2,cy=c.top+c.height/2,hz=dir==='l'||dir==='r',sg=dir==='u'||dir==='l'?-1:1;
+    f.forEach((b,j)=>{if(j===i)return;const r=b.getBoundingClientRect();
+      const along=sg*(hz?r.left+r.width/2-cx:r.top+r.height/2-cy),mid=Math.abs(hz?r.top+r.height/2-cy:r.left+r.width/2-cx);
+      const gap=hz?(sg>0?r.left-c.right:c.left-r.right):(sg>0?r.top-c.bottom:c.top-r.bottom);
+      const off=hz?Math.max(0,r.top-c.bottom,c.top-r.bottom):Math.max(0,r.left-c.right,c.left-r.right); // 0 when in the same row / column
+      if(along<=4||gap<-4||(hz&&off>0))return; // beyond the current item in that direction; left / right stay in the row
+      const sc=gap+off*0.5+mid*0.01;if(sc<bs){bs=sc;best=j}})}
+  setFocus(m,best>=0?best:i+(dir==='u'||dir==='l'?-1:1));
 }
 function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;if(el.tagName==='INPUT')el.focus();else el.click()}
 function navBack(m){if(m.id==='pause'){requestPause();return}const b=m.querySelector('[data-back]');if(b)b.click()}
