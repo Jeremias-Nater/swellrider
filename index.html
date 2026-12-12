@@ -539,8 +539,8 @@ const LEVELS=[
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
  // "a sand dunes theme"). Low swells keep the landings bearable; strong gravity makes every dive pull hard.
- {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.',dist:700000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:85,dunes:1,
-  ground:x=>wave(x,2400,40)+wave(x,9600,60,1)+wave(x,32000,80,2)},
+ {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand.',dist:700000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:105,zoomSp:1800,dunes:1,
+  ground:x=>wave(x,2000,50)+wave(x,8000,72,1)+wave(x,27000,95,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
   ground:skyGround},
@@ -1351,7 +1351,7 @@ function postUpdate(dt){
     c.spz=(c.spz??c.sp)+(c.sp-(c.spz??c.sp))*Math.min(1,dt*CAMK.spd); // an even slower speed for the zoom, so pumping doesn't breathe it
     const sp=c.spz,alt=c.alt;
     // zooms out with speed and with height above the ground, both relative to the width only
-    let tz=clamp(base*Math.min(1/(1+sp/4000),380/(alt+150)),base*0.25,base),tx=null,ty=null;
+    let tz=clamp(base*Math.min(1/(1+sp/(L().zoomSp||4000)),380/(alt+150)),base*0.25,base),tx=null,ty=null;
     // in the air: frame the ball, where it will land and a stretch of ground beyond that, so the next swells
     // can be seen in time even after a big, high jump (the arc only uses momentum, so it doesn't jump around)
     const pr=!p.grounded&&p.airT>0.12&&!fusion?predict(p):null;
