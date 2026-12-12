@@ -2098,8 +2098,8 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.restore()}
 
   // launch springs: drawn like the shield globes and bubbles, all light and no solid paint: a soft cool halo, a
-  // see-through sphere with a thin rim, a strong glow in its centre, and thin circles that keep being pulled in
-  // from outside the sphere to the centre, brightening as they shrink (owner: "glowing in the center and pulling
+  // see-through sphere with a thin rim, a strong glow in its centre, and two even circles that are slowly and
+  // steadily pulled in from outside the sphere to the centre (owner: "glowing in the center and pulling
   // circles in"); a soft glow on the ground where it rests
   for(let c=Math.floor(wL/LPC)-1;c<=Math.floor(wR/LPC)+1;c++)for(const o of launchesIn(c)){
     if(collected.has(o.id))continue;
@@ -2112,9 +2112,9 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r*3.2,0,TAU);ctx.fill();
     g=ctx.createRadialGradient(sx,sy,0,sx,sy,r);g.addColorStop(0,css(LAUNCHC,0.25));g.addColorStop(0.7,css(LAUNCHC,0.06));g.addColorStop(1,css(LAUNCHC,0.18));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.fill();
-    for(let k=0;k<4;k++){const h=(time*0.7+k/4+o.ph)%1,rr=r*1.7*(1-h)**1.4; // circles pulled in, speeding up toward the centre
-      const al=Math.min(1,h*4)*Math.min(1,(1-h)*5)*(0.25+0.5*h);
-      ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.2+0.5*h),al);ctx.lineWidth=Math.max(1,r*(0.04+0.06*h));
+    for(let k=0;k<2;k++){const h=(time*0.35+k/2+o.ph)%1,rr=r*(1.7-1.3*h); // two even circles, slowly and steadily pulled in to the glow
+      const al=Math.min(1,h*8)*Math.min(1,(1-h)*8)*0.8;
+      ctx.strokeStyle=css(mix(LAUNCHC,[255,255,255],0.35),al);ctx.lineWidth=Math.max(1,r*0.06);
       ctx.beginPath();ctx.arc(sx,sy,Math.max(0.5,rr),0,TAU);ctx.stroke()}
     const cr=r*0.55*pu; // the glowing centre, pulsing
     g=ctx.createRadialGradient(sx,sy,0,sx,sy,cr);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.25,css(mix(LAUNCHC,[255,255,255],0.6),0.9));g.addColorStop(0.6,css(LAUNCHC,0.35));g.addColorStop(1,css(LAUNCHC,0));
