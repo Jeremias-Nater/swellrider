@@ -230,6 +230,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <button class="btn" data-act="restart" data-hostonly>Restart level</button>
     <button class="btn" data-act="skip" data-hostonly id="skip-btn">Skip level<small id="skip-note" hidden>Finish this level to unlock the next</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen</button>
+    <button class="btn" data-act="levels" id="levels-btn">Choose level</button>
     <button class="btn" data-act="quit" id="quit-btn">Back to title</button>
   </div>
   <p id="hostonly-note" hidden>Only the host can restart or skip a level.</p>
@@ -321,7 +322,7 @@ const DE={
   'Join':'Beitreten','Ready check':'Bereit?','The level starts when both of you are ready.':'Das Level startet, wenn ihr beide bereit seid.',
   'I\'m ready':'Ich bin bereit','I’m ready':'Ich bin bereit','Leave game':'Spiel verlassen',
   'Partner disconnected':'Verbindung zum Partner weg','They can open this link again, choose Online, then Join a game.':'Dein Partner kann den Link erneut öffnen und Online, dann Spiel beitreten wählen.',
-  'Paused':'Pause','Resume':'Weiter','Restart level':'Level neu starten','Skip level':'Level überspringen','Back to title':'Zum Hauptmenü',
+  'Paused':'Pause','Resume':'Weiter','Restart level':'Level neu starten','Skip level':'Level überspringen','Back to title':'Zum Hauptmenü','Choose level':'Level wählen',
   'Only the host can restart or skip a level.':'Nur der Gastgeber kann ein Level neu starten oder überspringen.',
   'Controller':'Controller','Keyboard':'Tastatur','Touch':'Touch','Pause':'Pause',
   'gravity':'Schwerkraft','gravity ·':'Schwerkraft ·','or':'oder','boost / glide':'Boost / Gleiten','restart ·':'Neustart ·','pause':'Pause','Local P2:':'Lokal P2:',
@@ -1022,7 +1023,7 @@ function setPaused(v,by){
     const hostOnly=online()&&net.role!=='host';
     el.querySelectorAll('[data-hostonly]').forEach(b=>b.disabled=hostOnly||state==='lobby');
     const lockedNext=!isUnlocked(li+1);$('skip-btn').disabled=$('skip-btn').disabled||lockedNext;$('skip-note').hidden=!lockedNext||hostOnly;$('hostonly-note').hidden=!hostOnly;
-    $('quit-btn').textContent=t(online()?'Leave game':'Back to title');
+    $('quit-btn').textContent=t(online()?'Leave game':'Back to title');$('levels-btn').hidden=online(); // online, the host picks levels in the ready screen
     requestAnimationFrame(()=>setFocus(el,0))}
   if(!v)el.hidden=true;
   $('pause-by').textContent=v&&online()?t(pauseBy&&net&&pauseBy===net.myPeer?'You paused the game for both of you.':'Your partner paused the game.'):'';
@@ -1691,10 +1692,10 @@ function handleMenuKey(e,m){
 // the level picker, shown before single player, local co-op and hosting a game
 let pickFor='solo';
 const LOCK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-function showLevels(forWhat){
+function showLevels(forWhat,cur){ // cur: the level just played (from the pause menu) is highlighted instead of the newest open one
   pickFor=forWhat;
   const box=$('levels');box.textContent='';
-  const first=newestOpen();
+  const first=cur!=null&&isUnlocked(cur)?cur:newestOpen();
   LEVELS.forEach((lv,i)=>{
     const open=isUnlocked(i),done=isDone(i),fresh=open&&!done;
     const b=document.createElement('button');b.className='btn'+(done?' done':fresh?' new':'')+(i===first?' on':'');b.dataset.act='pick';b.dataset.li=i;b.disabled=!open;
@@ -1868,6 +1869,7 @@ const ACT={
   fullscreen(){const d=document;
     if(d.fullscreenElement)d.exitFullscreen().catch(()=>{});
     else d.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},
+  levels(){if(online()||(mode!=='solo'&&mode!=='local'))return;const m=mode,cur=li%LEVELS.length;resetAll();mode='menu';showLevels(m,cur)},
   quit(){if(online())leaveOnline();else{resetAll();mode='menu';showScreen('s-title')}},
   pause(){requestPause()},
 };
