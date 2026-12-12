@@ -806,7 +806,7 @@ function geyserCheck(p,push){
     geyErupt.set(o.id,time);
     // lava drops thrown up in a narrow fan from the mouth; they fall back under the particles' own gravity
     for(let i=0;i<54;i++){const a=Math.PI/2+(Math.random()-0.5)*0.7,v=900+Math.random()*1100,hot=Math.random()<0.35;
-      particles.push({x:o.x+(Math.random()-0.5)*30,y:o.y+30,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.7+Math.random()*0.7,max:1.4,col:hot?[255,225,150]:GEYC,sz:4+Math.random()*5})}
+      particles.push({x:o.x+(Math.random()-0.5)*30,y:o.y+8,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.7+Math.random()*0.7,max:1.4,col:hot?[255,225,150]:GEYC,sz:4+Math.random()*5})}
     if(particles.length>1000)particles.splice(0,particles.length-1000);
     if(push){const gk=Math.sqrt(L().g||1);p.vy=Math.max(p.vy,0)*0.4+GEY_UP*gk;p.y=Math.max(p.y,ground(p.x)+p.r*1.6);p.grounded=false;p.airT=0.31;
       p.pop={text:t('Geyser!'),t:1.3,good:true};p.shake=Math.max(p.shake||0,4);rumble(p,0.7,200)}
@@ -1931,6 +1931,7 @@ const glowImg=(stops)=>{const c=document.createElement('canvas');c.width=c.heigh
   for(const [o,col] of stops)g.addColorStop(o,col);x.fillStyle=g;x.fillRect(0,0,128,128);return c};
 const PUFF_IMG=glowImg([[0,css(MOTEC,0.11)],[0.55,css(MOTEC,0.05)],[1,css(MOTEC,0)]]);
 const STEAM_IMG=glowImg([[0,'rgba(235,215,205,0.7)'],[0.5,'rgba(235,215,205,0.25)'],[1,'rgba(235,215,205,0)']]);
+const MAGMA_IMG=glowImg([[0,'rgba(255,236,180,0.95)'],[0.25,'rgba(255,170,70,0.7)'],[0.6,css(GEYC,0.22)],[1,css(GEYC,0)]]);
 const HAZE_IMG=glowImg([[0,css(GEYC,0.45)],[0.5,css(GEYC,0.12)],[1,css(GEYC,0)]]);
 const MOTE_IMG=glowImg([[0,css(mix(MOTEC,[255,255,255],0.5),0.55)],[1,css(MOTEC,0)]]);
 // the lava level's lava: a lake behind the mid hills, so it shows only in their valleys and never on the track. A solid
@@ -1964,6 +1965,60 @@ const SAND=Array.from({length:60},()=>[Math.random(),Math.random(),Math.random()
 function drawSand(vx,vy,vw,vh,cam,z){
   for(const [a,b,c] of SAND){const W=vw*1.3,sx=vx-vw*0.15+mod(a*W-time*(160+260*c)-cam.x*z*(0.15+0.25*c),W),sy=vy+vh*(0.35+0.65*Math.sqrt(b))+Math.sin(time*(1.5+c*2)+a*30)*10;
     ctx.fillStyle=css(SANDC,(0.2+0.35*c)*(0.4+0.6*b));ctx.fillRect(sx,sy,6+16*c,1+c*1.5)}
+}
+// geysers, drawn flush with the track (a rider rolls straight over them, so nothing sticks up): a vent opening in the
+// ground. Below the surface a small glowing shaft runs down into the rock; on the surface the track's edge glows hot
+// across the opening and a few faint cracks run out from it. Above it a soft heat haze and a few wisps of steam. All
+// light is clipped to the air above the ground or to the rock below it, so it never spills the wrong way. Erupting:
+// a column of lava with a white-hot core rising from the opening, then sinking. While it refills the opening goes
+// dark and the cracks cool, then both warm up again, so you can see when it's ready.
+function drawGeysers(SX,SY,z,vx,vy,vw,vh,wL,wR){
+  for(let c=Math.floor(wL/GYC)-1;c<=Math.floor(wR/GYC)+1;c++)for(const o of geysersIn(c)){
+    const s=Math.max(1,0.3/z),R=120*s,sx=SX(o.x);if(sx<vx-R*6*z||sx>vx+vw+R*6*z)continue;
+    const e=geyErupt.has(o.id)?time-geyErupt.get(o.id):1e9,erupt=e<GEY_T,ready=clamp((e-GEY_T)/(GEY_CD-GEY_T),0,1),pul=0.85+0.15*Math.sin(time*2.4+o.ph);
+    const hot=erupt?1:ready*pul,my=SY(o.y),mw=R*0.22*z,gx=wx=>SX(wx),gy=wx=>SY(ground(wx));
+    const xl=o.x-R*5,xr=o.x+R*5,groundPath=()=>{ctx.moveTo(gx(xl),gy(xl));for(let i=1;i<=40;i++){const wx=xl+(xr-xl)*i/40;ctx.lineTo(gx(wx),gy(wx))}};
+    let g;
+    // below the surface: the shaft, a funnel of glowing rock narrowing downward
+    ctx.save();ctx.beginPath();groundPath();ctx.lineTo(gx(xr),vy+vh+10);ctx.lineTo(gx(xl),vy+vh+10);ctx.closePath();ctx.clip();
+    const ow=R*0.2;
+    // a soft pocket of magma just under the opening (a squashed glow, no hard edges), and the warmed rock around it
+    const pw=R*0.75*z,ph=Math.max(8,R*0.5*z);ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=0.15+0.85*hot;ctx.drawImage(MAGMA_IMG,sx-pw,my-ph,pw*2,ph*2);ctx.globalAlpha=1;
+    g=ctx.createRadialGradient(sx,my,0,sx,my,R*1.4*z);g.addColorStop(0,css(GEYC,0.16*hot));g.addColorStop(1,css(GEYC,0));
+    ctx.fillStyle=g;ctx.fillRect(sx-R*1.4*z,my-R*1.4*z,R*2.8*z,R*2.8*z);
+    ctx.restore();
+    // above the surface: glow, haze or the eruption
+    ctx.save();ctx.beginPath();groundPath();ctx.lineTo(gx(xr),vy-10);ctx.lineTo(gx(xl),vy-10);ctx.closePath();ctx.clip();
+    ctx.globalCompositeOperation='lighter';
+    const glowA=erupt?0.45*(1-e/GEY_T)+0.12:0.12*hot+0.02,gr0=R*2.4*z;
+    g=ctx.createRadialGradient(sx,my,0,sx,my,gr0);g.addColorStop(0,css(GEYC,glowA));g.addColorStop(0.45,css(GEYC,glowA*0.35));g.addColorStop(1,css(GEYC,0));
+    ctx.fillStyle=g;ctx.fillRect(sx-gr0,my-gr0,gr0*2,gr0*2);
+    if(erupt){
+      const k=e/GEY_T,H=1000*s*z*Math.min(1,e*8)*(1-k*k),w0=mw*0.8,w1=mw*(2+1.5*k),N=14;
+      if(H>3){const Lp=[],Rp=[];
+        for(let j=0;j<=N;j++){const f=j/N,wb=Math.sin(time*9+j*0.9+o.ph)*4*s*z*f,w=w0+(w1-w0)*f**0.7;Lp.push([sx-w+wb,my-H*f]);Rp.push([sx+w+wb,my-H*f])}
+        ctx.globalAlpha=0.22*(1-k*0.5);ctx.drawImage(HAZE_IMG,sx-w1*2.5,my-H*1.05,w1*5,H*1.25);ctx.globalAlpha=1;
+        g=ctx.createLinearGradient(0,my,0,my-H);g.addColorStop(0,css([255,200,120],0.8*(1-k*0.5)));g.addColorStop(0.4,css(GEYC,0.55*(1-k*0.4)));g.addColorStop(1,css(GEYC,0));
+        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(Lp[0][0],Lp[0][1]);for(let j=1;j<=N;j++)ctx.lineTo(Lp[j][0],Lp[j][1]);for(let j=N;j>=0;j--)ctx.lineTo(Rp[j][0],Rp[j][1]);ctx.closePath();ctx.fill();
+        g=ctx.createLinearGradient(0,my,0,my-H*0.7);g.addColorStop(0,css([255,245,215],0.9*(1-k)));g.addColorStop(1,css([255,220,160],0));
+        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx-w0*0.45,my);ctx.quadraticCurveTo(sx-w0*0.2,my-H*0.4,sx+Math.sin(time*9+o.ph)*2*s*z,my-H*0.7);ctx.quadraticCurveTo(sx+w0*0.2,my-H*0.4,sx+w0*0.45,my);ctx.closePath();ctx.fill()}
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<5;i++){const f=(e*0.8+i/5)%1,rr=(40+90*f)*s*z;ctx.globalAlpha=0.16*(1-f)*(1-k);ctx.drawImage(STEAM_IMG,sx+Math.sin(i*2.3+o.ph)*mw*2.5*f-rr,my-H*(0.75+0.35*f)-rr,rr*2,rr*2)}
+      ctx.globalAlpha=1;
+    }else if(hot>0.05){
+      const hh=190*s*z,hw=mw*2.6,sw=Math.sin(time*1.1+o.ph)*mw*0.2;ctx.globalAlpha=0.45*hot;ctx.drawImage(HAZE_IMG,sx-hw/2+sw,my-hh,hw,hh*1.25);
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<3;i++){const f=(time*0.3+i/3+o.ph)%1,rr=(14+f*34)*s*z;ctx.globalAlpha=0.12*(1-f)*Math.min(1,f*4)*hot;
+        ctx.drawImage(STEAM_IMG,sx+Math.sin(time*0.7+i*2.1)*mw*0.6+f*mw-rr,my-f*220*s*z-rr,rr*2,rr*2)}
+      ctx.globalAlpha=1}
+    ctx.restore();
+    // the surface across the opening: the track's edge glows hot there, fading out to both sides
+    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+    g=ctx.createLinearGradient(gx(o.x-ow*1.6),0,gx(o.x+ow*1.6),0);g.addColorStop(0,css(GEYC,0));g.addColorStop(0.5,css(mix(GEYC,[255,240,200],hot*0.6),0.25+0.6*hot));g.addColorStop(1,css(GEYC,0));
+    ctx.strokeStyle=g;ctx.lineWidth=Math.max(1.5,3*z);ctx.beginPath();
+    for(let i=0;i<=12;i++){const wx=o.x-ow*1.6+ow*3.2*i/12;i?ctx.lineTo(gx(wx),gy(wx)):ctx.moveTo(gx(wx),gy(wx))}ctx.stroke();
+    ctx.restore()}
 }
 function drawView(p,vx,vy,vw,vh,opt={}){
   ctx.save();ctx.beginPath();ctx.rect(vx,vy,vw,vh);ctx.clip();
@@ -2097,6 +2152,7 @@ function drawView(p,vx,vy,vw,vh,opt={}){
     ctx.lineWidth=Math.max(1,r*0.07);ctx.strokeStyle=css(SHIELDC,0.5);ctx.beginPath();ctx.arc(sx,sy,r*1.45*pu,-rot*0.7,-rot*0.7+TAU*0.7);ctx.stroke();
     ctx.restore()}
 
+  if(lv.geysers)drawGeysers(SX,SY,z,vx,vy,vw,vh,wL,wR); // flat vents in the track (Lava Fields)
   // launch springs: drawn like the shield globes and bubbles, all light and no solid paint: a soft cool halo, a
   // see-through sphere with a thin rim, a strong glow in its centre, and two even circles that are slowly and
   // steadily pulled in from outside the sphere to the centre (owner: "glowing in the center and pulling
