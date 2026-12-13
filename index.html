@@ -577,7 +577,7 @@ const LEVELS=[
   base:t=>300*Math.tanh(3*Math.sin(t*TAU/14)),gust:(t,b)=>gustAt(t,7,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  // the mirror of Grand Basin: one huge hill with giant swells on its flanks, meet on the top
  {id:'Grand Summit',name:'Grand Summit',desc:'One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.',dist:420000,time:320,biome:1,g:1,orbHigh:1900,clouds:1,launch:1,view:1.35,
-  tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
+  soloFar:1,tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
  // the snow level: big swells and three different, very high mountains on each side, mirrored (FROST)
  {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts push you a little either way.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
   // light snow wind (owner: the drifting snow should be real wind, but not a focus of the level): a steady drift to the
@@ -921,7 +921,7 @@ const startSide=i=>((i+li)%2===0?-1:1);
 function placePlayer(p){
   const lv=L(),d=lv.dist/2,s=startSide(p.i);
   // single player on a level that slopes to the middle (The Basin): the broken ball waits at the bottom, not up the far side
-  const bottom=lv.tilt&&!lv.soloEnd&&mode==='solo'&&p.i===1; // soloEnd: the level's own slope already leads to the far end
+  const bottom=lv.tilt&&!lv.soloEnd&&!lv.soloFar&&mode==='solo'&&p.i===1; // soloEnd: the level's own slope already leads to the far end; soloFar: the ball stays at the far end (Grand Summit: over the top and down the other side)
   p.x=bottom?s*1500:s*d;p.y=ground(p.x)+p.r*1.5;p.vx=bottom?0:-s*250;p.vy=0;p.face=-s;
   p.rev=0;p.shield=0;p.absorbed=0;p.ring=0;p.lt=0;p.lring=0;p.launched=0;p.energy=isBroken(p)?0:(lv.startEnergy??30);p.ally=null;p.feather=0;p.combo=0;p.trail=[];p.grounded=false;p.airT=0;p.pop=null;p.gliding=false;
   p.cam.x=p.x;p.cam.y=p.y;p.cam.z=baseZ();p.cam.hold=p.cam.z;p.cam.zv=0;p.cam.holdT=0;p.cam.g=ground(p.x);p.cam.alt=0;p.cam.sp=250;p.cam.spz=250;p.trailB=[];
