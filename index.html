@@ -551,8 +551,6 @@ const LEVELS=[
  {id:'The Summit',name:'The Summit',desc:'A long way up. Every swell you pump through lifts you a little higher, and you meet at the top.',dist:380000,time:300,biome:4,g:1,clouds:1,launch:1,
   tilt:summitTilt,ground:x=>summitTilt(x)+wave(x,2200,230)+wave(x,8000,170,1)},
  // First Swell's ground scaled up three times, in length and height alike (the same steepness, much bigger swells)
- {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
-  base:t=>300*Math.tanh(3*Math.sin(t*TAU/14)),gust:(t,b)=>gustAt(t,7,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  // the lava level: lava only in the background valleys (never on the track), and geysers on the track that erupt when
  // a rider rolls over them and blast them up (owner: "a lava level with geysers … lava shouldn't be on the track")
  {id:'Lava Fields',name:'Lava Fields',desc:'Lava glows in the valleys all around, but your track is solid rock. Roll over a geyser and it blasts you into the sky.',dist:390000,time:290,biome:5,g:1,lava:1,geysers:1,orbHigh:1500,
@@ -564,9 +562,6 @@ const LEVELS=[
  // The Basin scaled 3x in length and height (same steepness, three times the swells), like Grand Swell is to First Swell
  {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
- // the mirror of Grand Basin: one huge hill with giant swells on its flanks, meet on the top
- {id:'Grand Summit',name:'Grand Summit',desc:'One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.',dist:420000,time:320,biome:1,g:1,orbHigh:1900,clouds:1,launch:1,view:1.35,
-  tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
@@ -578,6 +573,11 @@ const LEVELS=[
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
   ground:skyGround},
+ {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
+  base:t=>300*Math.tanh(3*Math.sin(t*TAU/14)),gust:(t,b)=>gustAt(t,7,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
+ // the mirror of Grand Basin: one huge hill with giant swells on its flanks, meet on the top
+ {id:'Grand Summit',name:'Grand Summit',desc:'One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.',dist:420000,time:320,biome:1,g:1,orbHigh:1900,clouds:1,launch:1,view:1.35,
+  tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
  // the snow level: big swells and three different, very high mountains on each side, mirrored (FROST)
  {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts push you a little either way.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
   // light snow wind (owner: the drifting snow should be real wind, but not a focus of the level): a steady drift to the
