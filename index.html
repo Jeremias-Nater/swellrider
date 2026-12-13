@@ -2547,8 +2547,8 @@ function drawHUD(p,vx,vy,vw,vh,SX,SY,rp){
     ctx.fillStyle='rgba(255,255,255,.08)';roundRect(bx,by,bw,bh,3);ctx.fill();
     if(ek>0){ctx.save();ctx.shadowColor=css(col,.8);ctx.shadowBlur=10;ctx.fillStyle=css(col,p.energy>=GLIDE_MIN?.9:.45);roundRect(bx,by,Math.max(bh,bw*ek),bh,3);ctx.fill();ctx.restore()}
     ctx.fillStyle='rgba(255,255,255,.28)';ctx.fillRect(Math.round(bx+bw*0.1),by,1,bh);
-    // speed in m/s at the bottom left (1 m = G/9.81 world units, so gravity reads as 9.81 m/s²); above the touch BOOST label
-    const ms=Math.round(Math.hypot(p.vx,p.vy)/(G/9.81)),sy=by+bh/2-(usedTouch?24:0);
+    // speed in m/s at the top left (1 m = G/9.81 world units, so gravity reads as 9.81 m/s²); below the notch
+    const ms=Math.round(Math.hypot(p.vx,p.vy)/(G/9.81)),sy=vy+(vy<=0?SAFE.t:0)+28;
     ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.font=FONT(700,20);ctx.fillStyle='rgba(238,242,255,.85)';
     const nw=ctx.measureText(String(ms)).width;ctx.fillText(String(ms),vx+16,sy+3);
     ctx.font=FONT(600,12);ctx.fillStyle='rgba(238,242,255,.5)';ctx.fillText('m/s',vx+16+nw+4,sy+3);ctx.textBaseline='middle';
