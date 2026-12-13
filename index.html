@@ -347,8 +347,9 @@ const DE={
   'Hold gravity going downhill and let go before the climb. The dotted arc shows where you land: green keeps your speed and builds a flow chain. The boost / glide button boosts you on the ground and glides with a small push in the air. It burns energy fast, and only bubbles and smooth landings refill it. Your energy is the glow around your ball: bright and wide when full, gone when empty. When you slow to a crawl, the pull of your partner nudges you along.':
     'Halte bergab die Schwerkraft und lass vor dem Anstieg los. Der gepunktete Bogen zeigt, wo du landest: Grün hält dein Tempo und baut eine Flow-Kette auf. Die Boost-/Gleiten-Taste beschleunigt dich am Boden und lässt dich in der Luft mit einem kleinen Schub gleiten. Sie verbraucht schnell Energie, und nur Blasen und saubere Landungen füllen sie wieder auf. Deine Energie ist das Leuchten um deine Kugel: hell und weit, wenn sie voll ist, weg, wenn sie leer ist. Wirst du fast ganz langsam, zieht dich dein Partner sanft weiter.',
   // levels (the English names stay the leaderboard's keys)
-  'First Swell':'Erste Welle','Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
-    'Rollt aufeinander zu, sanft bergab. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
+  'Floating Basin':'Schwebebecken','Light gravity in a gentle basin. Roll toward each other and meet at the bottom. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.':
+    'Leichte Schwerkraft in einem sanften Becken. Rollt aufeinander zu und trefft euch ganz unten. Halte bergab die Schwerkraft, lass bergauf los. Blasen und saubere Landungen lassen deine Kugel heller leuchten: Dieses Leuchten ist deine Boost-Energie.',
+  'Gentle Valley':'Sanftes Tal','A long, gentle valley with rolling swells. Dive into every trough and save your boost for the climbs.':'Ein langes, sanftes Tal mit rollenden Wellen. Tauch in jedes Wellental ein und spar dir den Boost für die Anstiege.',
   'The Ridge':'Der Grat','A mountain stands between you. Build speed on the dunes: only momentum gets you over.':'Ein Berg steht zwischen euch. Hol dir Tempo auf den Dünen: Nur mit Schwung kommst du hinüber.',
   'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
@@ -523,6 +524,10 @@ const GBASIN_S=0.11,grandBasinTilt=x=>3*GBASIN_S*(Math.sqrt((x/3)**2+BASIN_R*BAS
 // First Swell: a gentle basin for an easy start (FIRST_S, far less than The Basin's slope). In single player there is no
 // partner to meet in the middle, so it's one gentle slope down to the broken ball instead, with the bottom where that ball waits.
 const FIRST_S=0.05;
+// Floating Basin (the first level): a basin like The Basin, but gentler and with light gravity, so the swells float you
+// and nothing hits hard; the easy way in. In single player the broken ball waits at the bottom, like on The Basin.
+let FBASIN_S=0.08,FBASIN_G=0.7,FBASIN_D=320000,FBASIN_A=[120,150,200];
+const floatTilt=x=>FBASIN_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R);
 const firstTilt=x=>{if(mode==='solo'){const xb=startSide(1)*L().dist/2;return FIRST_S*(Math.sqrt((x-xb)**2+BASIN_R*BASIN_R)-BASIN_R)}
   return FIRST_S*(Math.sqrt(x*x+BASIN_R*BASIN_R)-BASIN_R)};
 // a level's overall tilt (`tilt`, The Basin) also tilts the background hills, at the same angle on screen,
@@ -539,7 +544,10 @@ const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(
 // Order matters: levels unlock in this order. Mods per level: clouds (feather clouds), shields (orange absorber globes),
 // launch springs (`launch`, in the bottoms of swells), any mix of them, or none, so the levels don't all feel the same.
 const LEVELS=[
- {id:'First Swell',name:'First Swell',desc:'Roll toward each other, gently downhill. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:360000,time:260,biome:0,g:1,
+ {id:'Floating Basin',name:'Floating Basin',desc:'Light gravity in a gentle basin. Roll toward each other and meet at the bottom. Hold gravity on the way down, let go on the way up. Bubbles and smooth landings make your ball glow brighter: that glow is your boost energy.',dist:FBASIN_D,time:260,biome:0,g:FBASIN_G,
+  tilt:floatTilt,ground:x=>floatTilt(x)+wave(x,2400,FBASIN_A[0])+wave(x,9000,FBASIN_A[1],1)+wave(x,28000,FBASIN_A[2],2)},
+ // the old first level (id First Swell): a gentle valley; in single player one long slope down to the broken ball
+ {id:'First Swell',name:'Gentle Valley',desc:'A long, gentle valley with rolling swells. Dive into every trough and save your boost for the climbs.',dist:360000,time:260,biome:0,g:1,
   tilt:firstTilt,soloEnd:1,ground:x=>firstTilt(x)+wave(x,1800,150)+wave(x,7600,220,1)+wave(x,23000,200,2)},
  // the whole world slopes down to the middle (a rounded V), with swells on top: you can still climb a little, but it's downhill overall
  {id:'The Basin',name:'The Basin',desc:'Everything runs downhill to the middle. Let it roll, keep your landings clean and meet at the bottom.',dist:380000,time:260,biome:1,g:1,shields:1,
