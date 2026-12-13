@@ -352,7 +352,7 @@ const DE={
   // in the game
   'You paused the game for both of you.':'Du hast das Spiel für euch beide pausiert.','Your partner paused the game.':'Dein Partner hat das Spiel pausiert.',
   'Featherlight':'Federleicht','Smooth':'Sauber','Chain broken':'Kette gerissen','Gate closed: {0} / {1}':'Tor zu: {0} / {1}',
-  'Together.':'Zusammen.','Time':'Zeit','Next:':'Als Nächstes:','Level':'Level','Loop':'Runde','Gate':'Tor','Wind':'Wind','calm':'still',
+  'Together.':'Zusammen.','Time':'Zeit','Next:':'Als Nächstes:','Level':'Level','Loop':'Runde','Gate':'Tor','Gate open':'Tor offen','Wind':'Wind','calm':'still',
   'Loading…':'Lädt…',
   'No times yet. Finish this level in single player to be the first.':'Noch keine Zeiten. Schaff dieses Level im Einzelspieler als Erster.',
   'No times yet. Finish this level online to be the first.':'Noch keine Zeiten. Schafft dieses Level online als Erste.',
@@ -2594,15 +2594,37 @@ function drawTouchHint(vx,vy,vw,vh){
   label(vx+vw*0.75,GRAVCOL,L2);
   ctx.restore();
 }
-function drawCenter(){ // a small line at the very top: the gate count on gate levels, and the signal online
+let gateShown=0,gatePulse=0,gateWasOpen=false; // the gate meter eases toward the count and flashes when it rises / opens
+function drawGate(lv,dt){ // gate levels: a pill at the top centre with the count and a small bar (owner: the gate line was too easy to miss)
+  const need=lv.need,got=Math.min(need,levelGathered),open=levelGathered>=need;
+  if(state!=='play'&&state!=='win'&&state!=='fail'){gateShown=got;gateWasOpen=open}
+  if(got>gateShown+0.5)gatePulse=Math.max(gatePulse,0.6);
+  if(open&&!gateWasOpen)gatePulse=1.6;gateWasOpen=open;
+  gateShown+=(got-gateShown)*Math.min(1,dt*8);gatePulse=Math.max(0,gatePulse-dt);
+  const k=clamp(gateShown/need,0,1),col=open?[120,255,170]:[255,210,122];
+  const label=open?'◆ '+t('Gate open'):'◇ '+t('Gate')+'  '+(got|0)+' / '+need;
+  ctx.font=FONT(700,15);const tw=ctx.measureText(label).width,bw=Math.max(150,Math.round(tw+36)),bh=40;
+  const x=Math.round(W/2-bw/2),y=Math.round(SAFE.t+(W<bw+280?50:8)),pu=clamp(gatePulse,0,1);
+  ctx.save();
+  ctx.fillStyle='rgba(6,8,16,.62)';roundRect(x,y,bw,bh,12);ctx.fill();
+  ctx.strokeStyle=css(col,0.25+0.5*pu);ctx.lineWidth=1;roundRect(x+.5,y+.5,bw-1,bh-1,12);ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=css(col,0.95);ctx.fillText(label,W/2,y+15);
+  const bx=x+14,by=y+bh-12,bl=bw-28,bt=5;
+  ctx.fillStyle='rgba(255,255,255,.1)';roundRect(bx,by,bl,bt,2.5);ctx.fill();
+  if(k>0){ctx.shadowColor=css(col,.9);ctx.shadowBlur=6+10*pu;ctx.fillStyle=css(col,0.85+0.15*pu);roundRect(bx,by,Math.max(bt,bl*k),bt,2.5);ctx.fill()}
+  ctx.restore();
+  return y+bh;
+}
+let centerAt=0;
+function drawCenter(){ // the top centre: the gate meter on gate levels, and the online signal as a small line
   if(!inGame())return;
-  const lv=L(),bits=[];
-  if(lv.need)bits.push([levelGathered>=lv.need?'#78ffaa':'#ffd27a',t('Gate')+' '+Math.min(lv.need,levelGathered|0)+'/'+lv.need]);
-  if(online()&&net.rtt!=null){const r=Math.round(net.rtt);bits.push([r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080','● '+r+' ms'])}
-  if(!bits.length)return;
-  ctx.font=FONT(600,12);ctx.textBaseline='middle';ctx.textAlign='left';ctx.globalAlpha=0.75;
-  const gap=16,ws=bits.map(b=>ctx.measureText(b[1]).width);let x=W/2-(ws.reduce((a,b)=>a+b,0)+gap*(bits.length-1))/2;
-  bits.forEach((b,i)=>{ctx.fillStyle=b[0];ctx.fillText(b[1],x,14);x+=ws[i]+gap});
+  const now=performance.now(),dt=clamp((now-centerAt)/1000,0,0.1);centerAt=now;
+  const lv=L();let y=14;
+  if(lv.need&&state!=='intro')y=drawGate(lv,dt)+12; // not over the level card, which already names the gate
+  if(!(online()&&net.rtt!=null))return;
+  const r=Math.round(net.rtt);
+  ctx.font=FONT(600,12);ctx.textBaseline='middle';ctx.textAlign='center';ctx.globalAlpha=0.75;
+  ctx.fillStyle=r<120?'#78ffaa':r<250?'#ffd27a':'#ff8080';ctx.fillText('● '+r+' ms',W/2,y);
   ctx.globalAlpha=1;
 }
 function drawBanner(){
