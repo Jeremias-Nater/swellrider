@@ -341,6 +341,7 @@ const DE={
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
   'Sky Orchard':'Himmelsgarten','Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.':'Blasen füllen den Himmel, die grössten hoch oben. Ab und zu werden die Wellen hoch: Fahr sie schnell, um hoch zu fliegen. Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat.',
   'Heavy World':'Schwere Welt','Gravity is 60% stronger. Short, fast swells. Keep the rhythm.':'Die Schwerkraft ist 60 % stärker. Kurze, schnelle Wellen. Halte den Rhythmus.',
+  'Grand Summit':'Riesengipfel','One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.':'Ein riesiger Hügel mit gewaltigen Wellen an seinen Flanken. Tauch in jedes Wellental, pump dich die Hänge hoch und trefft euch ganz oben.',
   'Grand Basin':'Riesenbecken','A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.':'Ein riesiges Becken mit gewaltigen Wellen an seinen Hängen. Lass dich hinuntertragen, flieg von den grossen Hängen ab und trefft euch ganz unten.',
   'Grand Swell':'Riesenwellen','Towering swells. Dive deep into every trough, ride the long faces up and enjoy the air.':'Riesige Wellen. Tauch tief in jedes Tal, fahr die langen Hänge hinauf und geniess die Luft.',
   'Deep Swell':'Tiefe Dünung','Longer, deeper swells. Dive a little earlier and let them carry you further.':'Längere, tiefere Wellen. Drück etwas früher und lass dich weiter tragen.',
@@ -512,6 +513,8 @@ const firstTilt=x=>{if(mode==='solo'){const xb=startSide(1)*L().dist/2;return FI
 const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
 // The Summit: the mirror of The Basin, the world rises to the middle, but less steeply
 const SUMMIT_S=0.04,SUMMIT_R=9000,summitTilt=x=>-SUMMIT_S*(Math.sqrt(x*x+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
+// Grand Summit: the mirror of Grand Basin, The Summit scaled 3x (top 3x as wide), a bit steeper than The Summit (owner)
+let GSUMMIT_S=0.055;const grandSummitTilt=x=>-3*GSUMMIT_S*(Math.sqrt((x/3)**2+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
 // Restless Sea: three families of swells (small, rolling, towering) that take turns along the way
 const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(x*TAU/48000+j*TAU/3))**2;t+=e;if(j===k)m=e}return m/t};
 // Each level has a fixed id: it keys saved progress and the leaderboard, so it must never change (the ids are the
@@ -561,6 +564,9 @@ const LEVELS=[
  // The Basin scaled 3x in length and height (same steepness, three times the swells), like Grand Swell is to First Swell
  {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
+ // the mirror of Grand Basin: one huge hill with giant swells on its flanks, meet on the top
+ {id:'Grand Summit',name:'Grand Summit',desc:'One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.',dist:420000,time:320,biome:1,g:1,orbHigh:1900,clouds:1,launch:1,view:1.35,
+  tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
