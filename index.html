@@ -592,8 +592,10 @@ const LEVELS=[
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
  // "a sand dunes theme"). Low swells keep the landings bearable; strong gravity makes every dive pull hard.
  {id:'Heavy Dunes',name:'Heavy Dunes',desc:'Gravity is three times as strong. The dunes are low and long: dive hard down every slope and you barely leave the sand. The desert wind and its gusts push you along or hold you back.',dist:620000,time:280,biome:6,g:3,launch:1,launchRise:60,orbLow:140,zoomSp:1800,dunes:1,
-  // the desert wind (owner: the blowing sand looked like wind, so make it real): a slow swing with gusts along it
-  base:t=>120*Math.sin(t*TAU/60),gust:(t,b)=>gustAt(t,9,3.5,180,0.6,41,Math.abs(b)>40?Math.sign(b):0),
+  // the desert wind (owner: the blowing sand looked like wind, so make it real): a slow swing with gusts along it, and a
+  // calm of about 10 s between the two directions (owner: "no wind sections in between the wind switching")
+  base:t=>{const v=Math.sin(t*TAU/60),k=clamp((Math.abs(v)-0.5)/0.5,0,1);return 120*Math.sign(v)*k*k*(3-2*k)},
+  gust:(t,b)=>gustAt(t,9,3.5,180,0.6,41,Math.sign(b))*Math.min(1,Math.abs(b)/60),
   ground:x=>wave(x,1800,90)+wave(x,7000,80,1)+wave(x,60000,900,2)},
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
