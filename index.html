@@ -561,12 +561,6 @@ const LEVELS=[
  // The Basin scaled 3x in length and height (same steepness, three times the swells), like Grand Swell is to First Swell
  {id:'Grand Basin',name:'Grand Basin',desc:'A huge basin with giant swells on its slopes. Let it carry you down, fly off the big faces and meet at the bottom.',dist:420000,time:300,biome:1,g:1,orbHigh:1900,clouds:1,shields:1,view:1.35,
   tilt:grandBasinTilt,ground:x=>grandBasinTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)+wave(x,90000,900,2)},
- // the snow level: big swells and three different, very high mountains on each side, mirrored (FROST)
- {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts push you a little either way.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
-  // light snow wind (owner: the drifting snow should be real wind, but not a focus of the level): a steady drift to the
-  // left like the old snow, with soft gusts either way
-  base:t=>-35+25*Math.sin(t*TAU/37),gust:t=>gustAt(t,8,3,110,0.6,23,0)+gustAt(t,5.3,1.8,60,0.5,29,0),
-  peaks:FROST,ground:frostGround},
  {id:'Heavy World',name:'Heavy World',desc:'Gravity is 60% stronger. Short, fast swells. Keep the rhythm.',dist:440000,time:260,biome:3,g:1.6,shields:1,launch:1,
   ground:x=>wave(x,1300,120)+wave(x,5200,200,1)+wave(x,17000,260,2)},
  // the super heavy world: three times the gravity over low, long dunes (owner: "200% increased gravity and flat swells",
@@ -578,6 +572,12 @@ const LEVELS=[
  {id:'Sky Orchard',name:'Sky Orchard',desc:'Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.',dist:380000,time:300,biome:2,g:1,need:380,clouds:1,
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
   ground:skyGround},
+ // the snow level: big swells and three different, very high mountains on each side, mirrored (FROST)
+ {id:'Frost Peaks',name:'Frost Peaks',desc:'Big swells and the highest mountains yet: a ski jump, the Horn and the Crown, where you meet in the snow bowl on top. Pump every swell on the way up. Snow gusts push you a little either way.',dist:460000,time:340,biome:7,g:1,clouds:1,snow:1,view:1.3,orbHigh:1800,
+  // light snow wind (owner: the drifting snow should be real wind, but not a focus of the level): a steady drift to the
+  // left like the old snow, with soft gusts either way
+  base:t=>-35+25*Math.sin(t*TAU/37),gust:t=>gustAt(t,8,3,110,0.6,23,0)+gustAt(t,5.3,1.8,60,0.5,29,0),
+  peaks:FROST,ground:frostGround},
  {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
