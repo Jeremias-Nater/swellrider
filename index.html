@@ -336,7 +336,7 @@ const DE={
   'Moonswell':'Mondwelle','Back on the moon, and the ground is rougher: swells of every size and small bumps. Choose where you land.':'Zurück auf dem Mond, und der Boden ist rauer: Wellen in allen Grössen und kleine Buckel. Such dir aus, wo du landest.',
   'Moonrise':'Mondaufgang','Half gravity over big, even swells. Float over the crests and hold gravity to come down on the far side.':'Halbe Schwerkraft über grossen, gleichmässigen Wellen. Schwebe über die Kämme und halt die Schwerkraft, um dahinter wieder herunterzukommen.',
   'Breeze':'Brise','A gentle wind that slowly changes direction. Glide while it pushes you along.':'Ein sanfter Wind, der langsam die Richtung wechselt. Gleite, während er dich anschiebt.','Wind turns':'Wind dreht','Gust':'Böe',
-  'Gust Line':'Böenfront','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
+  'Gust Line':'Böenfront','Gale':'Sturm','A storm that turns every few seconds. When it blows your way, ride it hard; when it blows against you, dive low and hold on to your speed.':'Ein Sturm, der alle paar Sekunden dreht. Bläst er in deine Richtung, reite ihn voll aus; bläst er dir entgegen, tauch tief und halte dein Tempo.','The wind flips direction every few seconds. Glide while it pushes you along.':'Der Wind wechselt alle paar Sekunden die Richtung. Gleite, während er dich anschiebt.',
   'Twin Peaks':'Zwillingsgipfel','Each of you has a peak to climb before you meet. The richest bubbles float high above.':'Jeder von euch muss einen Gipfel erklimmen, bevor ihr euch trefft. Die wertvollsten Blasen schweben hoch oben.',
   'Gatekeeper':'Torwächter','Meeting only counts once your team has gathered 400 energy from bubbles.':'Das Treffen zählt erst, wenn euer Team 400 Energie aus Blasen gesammelt hat.',
   'Sky Orchard':'Himmelsgarten','Bubbles fill the sky, the biggest ones high up. Now and then the swells grow tall: ride them fast to fly high. Meeting only counts once your team has gathered 380 energy.':'Blasen füllen den Himmel, die grössten hoch oben. Ab und zu werden die Wellen hoch: Fahr sie schnell, um hoch zu fliegen. Das Treffen zählt erst, wenn euer Team 380 Energie gesammelt hat.',
@@ -574,7 +574,7 @@ const LEVELS=[
   orbs:3,orbLow:90,orbTop:2400,orbPow:1.3,
   ground:skyGround},
  {id:'Gust Line',name:'Gust Line',desc:'The wind flips direction every few seconds. Glide while it pushes you along.',dist:380000,time:280,biome:3,g:1,clouds:1,
-  base:t=>300*Math.tanh(3*Math.sin(t*TAU/14)),gust:(t,b)=>gustAt(t,7,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
+  base:t=>300*Math.tanh(3*Math.sin(t*TAU/19)),gust:(t,b)=>gustAt(t,9.5,2.5,120,0.5,13,Math.sign(b))*Math.min(1,Math.abs(b)/100),ground:x=>wave(x,2000,170)+wave(x,9000,260,2)},
  // the mirror of Grand Basin: one huge hill with giant swells on its flanks, meet on the top
  {id:'Grand Summit 2',seed:'Grand Summit',name:'Grand Summit',desc:'One huge hill with giant swells on its flanks. Dive into every trough, pump up the faces and meet at the very top.',dist:600000,time:420,biome:1,g:1,orbHigh:1900,clouds:1,launch:1,view:1.35,
   soloFar:1,tilt:grandSummitTilt,ground:x=>grandSummitTilt(x)+wave(x,6000,400)+wave(x,24000,510,1)},
@@ -584,6 +584,10 @@ const LEVELS=[
   // left like the old snow, with soft gusts either way
   base:t=>-35+25*Math.sin(t*TAU/37),gust:t=>gustAt(t,8,3,110,0.6,23,0)+gustAt(t,5.3,1.8,60,0.5,29,0),
   peaks:FROST,ground:frostGround},
+ // the extreme wind level (owner: like Gust Line, where one rider flies with the wind while the other has to hold on
+ // against it, but "even more extreme", later in the game): a storm almost twice Gust Line's strength that turns every 12 s
+ {id:'Gale',name:'Gale',desc:'A storm that turns every few seconds. When it blows your way, ride it hard; when it blows against you, dive low and hold on to your speed.',dist:400000,time:320,biome:2,g:1,shields:1,
+  base:t=>520*Math.tanh(3*Math.sin(t*TAU/24)),gust:(t,b)=>gustAt(t,8,2.5,200,0.6,61,Math.sign(b))*Math.min(1,Math.abs(b)/150),ground:x=>wave(x,2400,200)+wave(x,10000,300,2)},
  {id:'Long Night',name:'Long Night',desc:'The longest crossing, in the dark. Few bubbles, so every smooth landing counts.',dist:500000,time:340,biome:4,g:1,orbs:2,shields:1,
   ground:(c=>x=>wave(x,1900,160)+wave(x,8500,280,1)+wave(x,30000,500,2)+c(x))(climb(NIGHT)),peaks:NIGHT},
 ];
