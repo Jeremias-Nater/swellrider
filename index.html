@@ -514,7 +514,7 @@ const bgTilt=(lx,f,camX)=>{const tl=L().tilt;return tl?(tl(lx/f)-tl(camX))*f:0};
 // The Summit: the mirror of The Basin, the world rises to the middle, but less steeply
 const SUMMIT_S=0.04,SUMMIT_R=9000,summitTilt=x=>-SUMMIT_S*(Math.sqrt(x*x+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
 // Grand Summit: the mirror of Grand Basin, The Summit scaled 3x (top 3x as wide), a bit steeper than The Summit (owner)
-let GSUMMIT_S=0.055;const grandSummitTilt=x=>-3*GSUMMIT_S*(Math.sqrt((x/3)**2+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
+let GSUMMIT_S=0.07;const grandSummitTilt=x=>-3*GSUMMIT_S*(Math.sqrt((x/3)**2+SUMMIT_R*SUMMIT_R)-SUMMIT_R);
 // Restless Sea: three families of swells (small, rolling, towering) that take turns along the way
 const seaMix=(x,k)=>{let t=0,m=0;for(let j=0;j<3;j++){const e=(0.5+0.5*Math.cos(x*TAU/48000+j*TAU/3))**2;t+=e;if(j===k)m=e}return m/t};
 // Each level has a fixed id: it keys saved progress and the leaderboard, so it must never change (the ids are the
