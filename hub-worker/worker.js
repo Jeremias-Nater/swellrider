@@ -17,7 +17,7 @@
 
 import {DurableObject} from 'cloudflare:workers';
 
-const DEFAULT_ORIGINS = ['https://jeremias-nater.github.io'];
+const DEFAULT_ORIGINS = ['https://swellrider.app', 'https://www.swellrider.app', 'https://jeremias-nater.github.io'];
 const MAX_MSG = 8192;
 const MAX_PRESENCE = 2048;      // what a socket can keep as its attachment
 const MAX_GAME_PEERS = 4;       // two players, plus room for a stale socket while someone reconnects

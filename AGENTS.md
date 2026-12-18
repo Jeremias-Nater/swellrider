@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-Swellrider is a two-player gravity-surfing game: two riders start at opposite ends of a long world and have to find each other. It is an original game. Play it at https://jeremias-nater.github.io/swellrider/ (GitHub Pages, served straight from `main`).
+Swellrider is a two-player gravity-surfing game: two riders start at opposite ends of a long world and have to find each other. It is an original game. Play it at https://swellrider.app/ (GitHub Pages, served straight from `main`; the custom domain is set by `CNAME`, DNS is on Cloudflare).
 
 ## Layout
 
