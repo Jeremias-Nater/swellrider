@@ -6,6 +6,8 @@ A two-player gravity-surfing game. You start at opposite ends of a long alien wo
 
 ## Controls
 
+New to the game? Start with **Tutorial** on the title screen: it stops at every step and shows what to press.
+
 | | Gravity | Boost / glide |
 |---|---|---|
 | Touch | hold the right half | hold the left half |
