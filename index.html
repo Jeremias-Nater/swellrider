@@ -430,8 +430,9 @@ const DE={
   'Tutorial':'Tutorial','Learn to ride, step by step':'Lern Schritt für Schritt zu fahren','Learn to ride, one step at a time. The game waits for you at every step.':'Lern zu fahren, Schritt für Schritt. Das Spiel wartet bei jedem Schritt auf dich.',
   'Tutorial complete!':'Tutorial geschafft!','You know the moves now.':'Jetzt kennst du die Grundlagen.','In the tutorial':'Im Tutorial','Swellrider':'Swellrider',
   'Step {0} of {1}':'Schritt {0} von {1}','Tap to continue':'Tippen zum Weitermachen','Press any button to continue':'Drück eine Taste zum Weitermachen','Let go of everything':'Lass alles los',
-  'Hold Space or S':'Leertaste oder S halten','Hold Shift or W':'Shift oder W halten','Let go of Space or S':'Leertaste oder S loslassen','Let go of Shift or W':'Shift oder W loslassen',
-  'Hold RT':'RT halten','Hold LT or A':'LT oder A halten','Let go of RT':'RT loslassen','Let go of LT or A':'LT oder A loslassen',
+  'Hold Space':'Leertaste halten','Hold Shift':'Shift halten','Let go of Space':'Leertaste loslassen','Let go of Shift':'Shift loslassen',
+  'Hold RT':'RT halten','Hold LT':'LT halten','Let go of RT':'RT loslassen','Let go of LT':'LT loslassen',
+  'Space':'Leertaste','Shift':'Shift','hold':'halten','let go':'loslassen','Press any key to continue':'Drück eine Taste zum Weitermachen',
   'Let go of the right half':'Rechte Hälfte loslassen','Let go of the left half':'Linke Hälfte loslassen',
   'Hold gravity':'Schwerkraft halten','Hold it all the way down the slope. Gravity pulls you down harder, and that builds speed.':'Halt sie den ganzen Hang hinunter. Die Schwerkraft zieht dich stärker nach unten, so wirst du schneller.',
   'Keep holding gravity':'Schwerkraft weiter halten','You let go too early. Hold it until you reach the bottom of the swell.':'Du hast zu früh losgelassen. Halt sie, bis du unten in der Welle bist.',
@@ -2078,8 +2079,18 @@ const tutFrozen=()=>tutOn&&state==='play'&&!!(tut&&tut.card)&&!paused;
 function tutKey(what,verb){
   const d=lastDev,grav=what==='grav';
   if(d==='touch')return t(verb==='hold'?(grav?'Hold the right half':'Hold the left half'):(grav?'Let go of the right half':'Let go of the left half'));
-  if(d==='pad')return t(verb==='hold'?(grav?'Hold RT':'Hold LT or A'):(grav?'Let go of RT':'Let go of LT or A'));
-  return t(verb==='hold'?(grav?'Hold Space or S':'Hold Shift or W'):(grav?'Let go of Space or S':'Let go of Shift or W'));
+  if(d==='pad')return t(verb==='hold'?(grav?'Hold RT':'Hold LT'):(grav?'Let go of RT':'Let go of LT'));
+  return t(verb==='hold'?(grav?'Hold Space':'Hold Shift'):(grav?'Let go of Space':'Let go of Shift')); // owner: Space and Shift are the main keys
+}
+// keyboard and controller: the key (or trigger) drawn as a cap, pressed in and out while it should be held
+function tutCap(x,y,what,col,hold,pulse){
+  const pad=lastDev==='pad',label=pad?(what==='grav'?'RT':'LT'):t(what==='grav'?'Space':'Shift');
+  ctx.font=FONT(700,17);const w=Math.max(pad?64:what==='grav'?170:96,ctx.measureText(label).width+30),h=40,dn=hold?3*pulse:0,r=pad?14:8;
+  ctx.fillStyle=css(col,0.35);roundRect(x,y+5,w,h,r);ctx.fill(); // the cap's side
+  ctx.fillStyle='rgba(22,26,44,1)';roundRect(x,y+dn,w,h,r);ctx.fill();
+  ctx.strokeStyle=css(col,hold?0.55+0.45*pulse:0.6);ctx.lineWidth=2;roundRect(x+1,y+dn+1,w-2,h-2,r);ctx.stroke();
+  ctx.fillStyle=css(col);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x+w/2,y+dn+h/2+1);ctx.textAlign='left';
+  return w;
 }
 // a card: n is the step number shown (1 to 7), side where the card sits ('L' over the boost half, 'R' over the
 // gravity half, 'C' in the middle), target the control it points at, act what lets the game go on
@@ -2166,8 +2177,8 @@ function drawTut(){
   ctx.globalAlpha=k;
   ctx.fillStyle='rgba(4,6,14,.38)';ctx.fillRect(0,0,W,H);
   const GRAVCOL=[255,210,122],BOOSTCOL=[111,242,224];
-  let tx=null,ty=null;
-  if(c.target){ // the half to press (on every device: touch splits the screen like this, and the labels name the key)
+  let tx=null,ty=null;const touch=lastDev==='touch',side=touch?c.side:'C';
+  if(c.target&&touch){ // touch: the half to press, lit up, with an arrow from the card (keyboard and controller get a key cap in the card)
     const right=c.target==='grav',col=right?GRAVCOL:BOOSTCOL,x0=right?W/2:0;
     if(c.act==='hold'){const gr=ctx.createLinearGradient(right?W/2:W/2,0,right?W:0,0);gr.addColorStop(0,css(col,0.04));gr.addColorStop(1,css(col,0.14+0.1*pulse));ctx.fillStyle=gr;ctx.fillRect(x0,0,W/2,H)}
     const head=(right?'▼  '+t('GRAVITY'):'»  '+t('BOOST')),sub=tutKey(c.target,c.act==='hold'?'hold':'release');
@@ -2183,13 +2194,14 @@ function drawTut(){
     tx=cx;ty=by;
   }
   // the card itself
-  const narrow=W<700,maxW=narrow||c.side==='C'?Math.min(W-24,440):Math.min(W/2-40,420),pad=narrow?18:22; // narrow screens: one card across the middle
+  const narrow=W<700,maxW=narrow||side==='C'?Math.min(W-24,440):Math.min(W/2-40,420),pad=narrow?18:22; // narrow screens: one card across the middle
   ctx.font=FONT(500,15);const words=t(c.text).split(' '),lines=[];let cur='';
   for(const wd of words){const tt=cur?cur+' '+wd:wd;if(ctx.measureText(tt).width>maxW-2*pad&&cur){lines.push(cur);cur=wd}else cur=tt}lines.push(cur);
-  const cta=c.act==='any'?t(usedTouch?'Tap to continue':'Press any button to continue'):c.target?tutKey(c.target,c.act==='hold'?'hold':'release'):t('Let go of everything');
+  const cta=c.act==='any'?t(touch?'Tap to continue':lastDev==='pad'?'Press any button to continue':'Press any key to continue'):c.target?tutKey(c.target,c.act==='hold'?'hold':'release'):t('Let go of everything');
   const step=c.n?t('Step {0} of {1}',c.n,7):'';
-  const ch=pad+(step?20:0)+34+lines.length*22+14+24+pad-6,cw=maxW;
-  const cxm=narrow?W/2:c.side==='L'?W/4:c.side==='R'?W*0.75:W/2;
+  const cap=!touch&&c.target&&c.act!=='any';
+  const ch=pad+(step?20:0)+34+lines.length*22+14+(cap?48:24)+pad-6,cw=maxW;
+  const cxm=narrow?W/2:side==='L'?W/4:side==='R'?W*0.75:W/2;
   // near the top, clear of the pause button; if that would cover the ball, below it (or as far from it as fits)
   const cx0=clamp(cxm-cw/2,12,W-cw-12),top=SAFE.t+64,bot=Math.max(top,(ty??H-SAFE.b)-ch-24),b=players[0].scr;let cy0=top;
   if(b&&b[0]>cx0-50&&b[0]<cx0+cw+50&&b[1]>cy0-50&&b[1]<cy0+ch+50)cy0=b[1]+60+ch<=bot+ch?Math.min(bot,b[1]+60):top;
@@ -2199,10 +2211,15 @@ function drawTut(){
   if(step){ctx.fillStyle='rgba(154,163,192,.9)';ctx.font=FONT(600,12);ctx.fillText(step.toUpperCase(),cx0+pad,yy);yy+=20}
   ctx.fillStyle='#fff';ctx.font=FONT(600,23);ctx.fillText(t(c.title),cx0+pad,yy+4);yy+=34;
   ctx.fillStyle='rgba(238,242,255,.8)';ctx.font=FONT(500,15);for(const l of lines){ctx.fillText(l,cx0+pad,yy);yy+=22}
-  yy+=14;ctx.fillStyle='#ffd27a';ctx.font=FONT(600,16);ctx.globalAlpha=k*(0.75+0.25*pulse);ctx.fillText(cta,cx0+pad,yy);ctx.globalAlpha=k;
+  if(cap){ // the key cap, then what to do with it and what it does
+    yy+=8;const col=c.target==='grav'?GRAVCOL:BOOSTCOL,cw2=tutCap(cx0+pad,yy,c.target,col,c.act==='hold',pulse);
+    ctx.textBaseline='middle';ctx.fillStyle='#ffd27a';ctx.font=FONT(600,16);ctx.globalAlpha=k*(0.75+0.25*pulse);
+    ctx.fillText(t(c.act==='hold'?'hold':'let go'),cx0+pad+cw2+14,yy+20);ctx.globalAlpha=k;
+    ctx.fillStyle='rgba(238,242,255,.5)';ctx.font=FONT(600,13);ctx.textAlign='right';ctx.fillText(t(c.target==='grav'?'GRAVITY':'BOOST'),cx0+cw-pad,yy+21);ctx.textAlign='left';
+  }else{yy+=14;ctx.fillStyle='#ffd27a';ctx.font=FONT(600,16);ctx.globalAlpha=k*(0.75+0.25*pulse);ctx.fillText(cta,cx0+pad,yy);ctx.globalAlpha=k}
   // an arrow from the card to the control it asks for
-  if(tx!==null&&c.side!=='C'){
-    const sx=narrow?clamp(tx,cx0+30,cx0+cw-30):c.side==='L'?cx0+cw+8:cx0-8,sy=narrow?cy0+ch+6:cy0+ch*0.6,ex=tx+(c.side==='L'?-60:60),ey=ty-14,wob=6*pulse;
+  if(tx!==null&&side!=='C'){
+    const sx=narrow?clamp(tx,cx0+30,cx0+cw-30):side==='L'?cx0+cw+8:cx0-8,sy=narrow?cy0+ch+6:cy0+ch*0.6,ex=tx+(side==='L'?-60:60),ey=ty-14,wob=6*pulse;
     const col=c.target==='grav'?GRAVCOL:BOOSTCOL,mx=(sx+ex)/2,my=narrow?(sy+ey)/2:Math.min(sy,ey)-30;
     ctx.strokeStyle=css(col,0.9);ctx.lineWidth=3;ctx.lineCap='round';ctx.setLineDash([2,9]);
     ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(mx,my,ex,ey-wob);ctx.stroke();ctx.setLineDash([]);
