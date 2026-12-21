@@ -158,6 +158,16 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   </div>
 </div></div>
 
+<div id="s-tut" class="screen" hidden><div class="card">
+  <h1 class="logo">SWELLRIDER</h1>
+  <h2>New to Swellrider?</h2>
+  <p>A short tutorial shows you how to ride: when to hold gravity, when to let go and when to boost. It takes about a minute.</p>
+  <div class="list">
+    <button class="btn primary" data-act="tutplay">Play the tutorial<small>Learn to ride, step by step</small></button>
+    <button class="btn" data-act="tutskip">Skip the tutorial<small>You can still find it on the title screen</small></button>
+  </div>
+</div></div>
+
 <div id="s-title" class="screen" hidden><div class="card">
   <h1 class="logo">SWELLRIDER</h1>
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
@@ -427,6 +437,8 @@ const DE={
   'Lava Fields':'Lavafelder','Lava glows in the valleys all around, but your track is solid rock. Roll over a geyser and it blasts you into the sky.':'Ringsum glüht Lava in den Tälern, doch deine Bahn ist fester Fels. Roll über einen Geysir, und er schiesst dich in den Himmel.',
   'Choose a level':'Wähl ein Level','Finished':'Geschafft','New':'Neu','Finish Level {0} first':'Schaff zuerst Level {0}',
   // tutorial
+  'New to Swellrider?':'Neu bei Swellrider?','A short tutorial shows you how to ride: when to hold gravity, when to let go and when to boost. It takes about a minute.':'Ein kurzes Tutorial zeigt dir, wie du fährst: wann du die Schwerkraft hältst, wann du loslässt und wann du boostest. Es dauert etwa eine Minute.',
+  'Play the tutorial':'Tutorial spielen','Skip the tutorial':'Tutorial überspringen','You can still find it on the title screen':'Du findest es weiterhin im Hauptmenü',
   'Tutorial':'Tutorial','Learn to ride, step by step':'Lern Schritt für Schritt zu fahren','Learn to ride, one step at a time. The game waits for you at every step.':'Lern zu fahren, Schritt für Schritt. Das Spiel wartet bei jedem Schritt auf dich.',
   'Tutorial complete!':'Tutorial geschafft!','You know the moves now.':'Jetzt kennst du die Grundlagen.','In the tutorial':'Im Tutorial','Swellrider':'Swellrider',
   'Step {0} of {1}':'Schritt {0} von {1}','Tap to continue':'Tippen zum Weitermachen','Press any button to continue':'Drück eine Taste zum Weitermachen','Let go of everything':'Lass alles los',
@@ -1829,7 +1841,10 @@ function netTick(dt){
 }
 
 /* ---------- menus ---------- */
-const SCREENS=['s-name','s-title','s-levels','s-online','s-ready','s-board','s-end'];
+// after the name (and on every start until it is done or skipped): offer the tutorial before the title screen.
+// sw-tut: '1' finished, 'skip' skipped (owner: new players and players who never saw it get the choice)
+function showMenuStart(){let v=null;try{v=localStorage.getItem('sw-tut')}catch(e){}showScreen(v?'s-title':'s-tut')}
+const SCREENS=['s-name','s-tut','s-title','s-levels','s-online','s-ready','s-board','s-end'];
 let focusIdx=0;
 function menuOpen(){for(const h of ['fs-hint','ios-hint'])if(!$(h).hidden)return $(h);if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
@@ -2025,12 +2040,14 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act;if(a&&ACT[a])ACT[a](b);
 });
 const ACT={
-  namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showScreen('s-title')},
+  namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showMenuStart()},
   rename(){showNameScreen()},
   local(){if(IS_DESKTOP)showLevels('local')},
   // single player: the other ball is "broken" and waits at its start, so you ride the whole way alone
   solo(){showLevels('solo')},
   // the tutorial: ridden alone, the broken ball waits behind the last swell
+  tutplay(){ACT.tutorial()},
+  tutskip(){try{localStorage.setItem('sw-tut','skip')}catch(e){}showScreen('s-title')},
   tutorial(){resetAll();mode='solo';myIdx=0;tutOn=true;li=0;showScreen(null);join(players[0]);join(players[1])},
   pick(b){const i=+b.dataset.li;if(!isUnlocked(i))return;
     if(pickFor==='solo'){resetAll();mode='solo';myIdx=0;li=i;showScreen(null);join(players[0]);join(players[1])}
@@ -2970,7 +2987,7 @@ function loop(t){
 }
 if(!IS_DESKTOP)$('local-btn').hidden=true;
 if(savedName)setNick(savedName);
-if(myName)showScreen('s-title');else showNameScreen();
+if(myName)showMenuStart();else showNameScreen();
 // iOS Safari has no full screen for web pages; a game started from the Home Screen gets the whole screen. Ask once per visit until dismissed for good.
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const IS_STANDALONE=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches}catch(e){return false}})();
