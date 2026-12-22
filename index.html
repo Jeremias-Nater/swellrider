@@ -67,6 +67,10 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .btn.focus,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,210,122,.12)}
 .btn.primary.focus,.btn.primary:focus-visible{box-shadow:0 0 0 6px rgba(255,210,122,.12),0 6px 22px rgba(111,242,224,.22)}
 .btn[disabled]{opacity:.4;cursor:default}
+/* title menu: an icon left of each label */
+.icons .btn{grid-template-columns:24px 1fr;column-gap:14px;align-items:center}
+.icons .btn svg{width:24px;height:24px;display:block;fill:none;stroke:var(--p1);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.icons .btn.primary svg,.icons .btn.update svg{stroke:currentColor}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .row .btn{text-align:center;justify-items:center}.row .btn.primary{grid-column:1/-1}
 .who{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted);font-size:14px;flex-wrap:wrap}
@@ -183,16 +187,16 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <h1 class="logo">SWELLRIDER</h1>
   <p style="text-align:center">Two riders start at opposite ends of a long world. Find each other as fast as you can.</p>
   <div class="who">Riding as <b id="me-name"></b><button class="btn chip" data-act="rename">Change</button></div>
-  <div class="list">
-    <button class="btn update" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same players as everyone else</small></button>
-    <button class="btn primary" data-act="online">Online<small>See who's online and ask them to play</small></button>
-    <button class="btn" data-act="share">Share game<small>Send friends the link to play together</small></button>
-    <button class="btn" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
-    <button class="btn" data-act="tutorial" id="tut-btn">Tutorial<small>Learn to ride, step by step</small></button>
-    <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
-    <button class="btn" data-act="board">Leaderboard<small>The fastest times on every level</small></button>
-    <button class="btn inst-btn" data-act="install" hidden>Install app<small>Full screen, right from your Home Screen</small></button>
-    <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
+  <div class="list icons">
+    <button class="btn update" id="update-btn" data-act="reload" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg>A newer version is out</button>
+    <button class="btn primary" data-act="online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.5 3.8 5.3 3.8 8.5s-1.2 6-3.8 8.5c-2.6-2.5-3.8-5.3-3.8-8.5s1.2-6 3.8-8.5z"/></svg>Online</button>
+    <button class="btn" data-act="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>Share game</button>
+    <button class="btn" data-act="solo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.5-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>Single player</button>
+    <button class="btn" data-act="tutorial" id="tut-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5L2.5 9.3 12 14l9.5-4.7zM6.5 11.5v5c1.5 1.4 3.3 2 5.5 2s4-.6 5.5-2v-5M21.5 9.3v5.7"/></svg>Tutorial</button>
+    <button class="btn" data-act="local" id="local-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.5-3.7 2.9-5.6 6.5-5.6s6 1.9 6.5 5.6M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.9c2 .8 3.2 2.5 3.5 5.1"/></svg>Local co-op</button>
+    <button class="btn" data-act="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v6a4.5 4.5 0 0 1-9 0zM7.5 5.5h-4V7a4 4 0 0 0 4 4M16.5 5.5h4V7a4 4 0 0 1-4 4M12 14.5V20M8 20h8"/></svg>Leaderboard</button>
+    <button class="btn inst-btn" data-act="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg>Install app</button>
+    <button class="btn fs-btn" data-act="fullscreen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Full screen</button>
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
   <p>Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.</p>
@@ -328,14 +332,14 @@ const DE={
   'Every swell ridden, every partner found. Thanks for playing!':'Jede Welle geritten, jeden Partner gefunden. Danke fürs Spielen!',
   'Two riders start at opposite ends of a long world. Find each other as fast as you can.':'Zwei Fahrer starten an den beiden Enden einer langen Welt. Findet einander so schnell ihr könnt.',
   'Riding as':'Du fährst als','Change':'Ändern',
-  'Single player':'Einzelspieler','Ride alone. Your partner\'s ball is broken, so it\'s a long way':'Fahr allein. Die Kugel deines Partners ist kaputt, der Weg ist also lang',
-  'Local co-op':'Lokal zu zweit','Two players on this screen, split top and bottom':'Zwei Spieler an diesem Bildschirm, oben und unten geteilt',
+  'Single player':'Einzelspieler',
+  'Local co-op':'Lokal zu zweit',
   'Online':'Online','Each player on their own device':'Jeder Spieler am eigenen Gerät',
   'Share game':'Spiel teilen','Send friends the link to play together':'Schick Freunden den Link, um zusammen zu spielen',
   'Ride with me in Swellrider!':'Fahr mit mir in Swellrider!','Link copied. Send it to a friend!':'Link kopiert. Schick ihn einem Freund!','Send your friends this link: {0}':'Schick deinen Freunden diesen Link: {0}',
-  'Leaderboard':'Bestenliste','The fastest times on every level':'Die schnellsten Zeiten jedes Levels',
+  'Leaderboard':'Bestenliste',
   'Got it':'Verstanden',
-  'Install app':'App installieren','Full screen, right from your Home Screen':'Im Vollbild, direkt vom Home-Bildschirm',
+  'Install app':'App installieren',
   'Get the app':'Hol dir die App','Free, full screen and always on your Home Screen.':'Gratis, im Vollbild und immer auf deinem Home-Bildschirm.',
   'The app starts fresh: your name and finished levels stay in the browser.':'Die App fängt neu an: Dein Name und deine geschafften Level bleiben im Browser.',
   'Just full screen for now':'Erstmal nur Vollbild','Not now':'Nicht jetzt',
@@ -345,7 +349,7 @@ const DE={
   'Open this page in Safari':'Öffne diese Seite in Safari','Open this page in Chrome':'Öffne diese Seite in Chrome','Apps can’t be installed from in here':'Von hier aus geht die Installation nicht',
   'Open Swellrider from your Home Screen':'Öffne Swellrider vom Home-Bildschirm',
   "Don't show again":'Nicht mehr anzeigen',
-  'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
+  'Full screen':'Vollbild','Exit full screen':'Vollbild beenden',
   'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
   'Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc für die Steuerung und die Anleitung.',
   'One player hosts, the other opens this same link and joins.':'Einer eröffnet ein Spiel, der andere öffnet denselben Link und tritt bei.',
@@ -426,10 +430,8 @@ const DE={
   'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
   'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
   'Waiting for {0}…':'Warte auf {0}…',
-  'See who\'s online and ask them to play':'Sieh, wer online ist, und frag sie zum Spielen an',
   'Everyone who has the game open right now. Ask someone to play: they can accept or decline.':'Alle, die das Spiel gerade offen haben. Frag jemanden zum Spielen an: Er kann annehmen oder ablehnen.',
   'Nobody else is online right now. Send a friend the link.':'Gerade ist sonst niemand online. Schick einem Freund den Link.',
-  'Reload to see the same players as everyone else':'Neu laden, um dieselben Spieler wie alle anderen zu sehen',
   'If they come back within 30 seconds, you carry on where you were.':'Kommt dein Partner innert 30 Sekunden zurück, geht es dort weiter, wo ihr wart.',
   'Could not reach the game server. Check your internet connection. Trying again…':'Der Spielserver ist nicht erreichbar. Prüf deine Internetverbindung. Neuer Versuch folgt…',
   '{0} online':'{0} online','Offline':'Offline','Ask to play':'Anfragen','someone':'jemand',
@@ -496,8 +498,7 @@ let installed=false;try{installed=localStorage.getItem('sw-installed')==='1'}cat
 const canInstall=()=>(IS_IOS||IS_ANDROID)&&!IS_STANDALONE&&!installed;
 function fsLabels(){
   const on=!!document.fullscreenElement;
-  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled||(!on&&(canInstall()||(IS_STANDALONE&&!IS_DESKTOP)));b.firstChild.textContent=t(on?'Exit full screen':'Full screen');
-    const sm=b.querySelector('small');if(sm)sm.hidden=on});
+  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled||(!on&&(canInstall()||(IS_STANDALONE&&!IS_DESKTOP)));b.lastChild.textContent=t(on?'Exit full screen':'Full screen')});
   document.querySelectorAll('.inst-btn').forEach(b=>{b.hidden=!canInstall()});
 }
 document.addEventListener('fullscreenchange',fsLabels);fsLabels();
