@@ -135,15 +135,26 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 #pbtn:hover,#pbtn:focus-visible{opacity:1}
 #pbtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
-/* iOS: add to Home Screen hint (only in Safari, not when opened from the Home Screen) */
-/* Android: full screen offered on opening and on coming back to the tab */
-#ios-hint,#fs-hint{z-index:60;background:rgba(4,5,10,.6)}
-#ios-hint[hidden],#fs-hint[hidden]{display:none}
-#ios-hint ol{margin:0;padding-left:20px;font-size:15px;line-height:1.6;display:grid;gap:6px}
-#ios-hint ol small{color:var(--muted);font-size:13px}
+/* phones and tablets: install the game as an app (the browser's own dialog, or steps with the icons to press) */
+#install{z-index:60;background:rgba(4,5,10,.6)}
+#install .app{display:flex;align-items:center;gap:14px}
+#install .app img{width:58px;height:58px;border-radius:14px;flex:none}
+#install .app h2{margin-bottom:4px}
+#install ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+#install li{display:flex;align-items:center;gap:14px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.05);font-size:16px;font-weight:600;line-height:1.3}
+#install li small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+#install li i{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#eef2ff;color:#1769e0}
+#install li svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#install li img{width:44px;height:44px;border-radius:12px;display:block}
+#install .list .btn{text-align:center;justify-items:center}
+@media (max-height:520px) and (min-width:600px){ /* a phone held sideways: steps in two columns, buttons side by side */
+  #install .card{width:min(680px,100%)}
+  #install ol{grid-template-columns:1fr 1fr}
+  #install .list{grid-auto-flow:column;grid-auto-columns:1fr}
+  #install .app img{width:46px;height:46px;border-radius:12px}
+}
 .btn.update{border-color:rgba(255,210,122,.45);background:rgba(255,210,122,.1);color:#ffe3a6}
 .btn.update[hidden]{display:none}
-#ios-hint .shr{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px;color:var(--p1,#6ff2e0)}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="safe-probe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"></div>
@@ -180,6 +191,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <button class="btn" data-act="tutorial" id="tut-btn">Tutorial<small>Learn to ride, step by step</small></button>
     <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
     <button class="btn" data-act="board">Leaderboard<small>The fastest times on every level</small></button>
+    <button class="btn inst-btn" data-act="install" hidden>Install app<small>Full screen, right from your Home Screen</small></button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen<small>Hide the browser bars</small></button>
   </div>
   <p id="rotate-note" hidden>Turn your phone sideways for a wider view.</p>
@@ -256,6 +268,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <button class="btn primary" data-act="resume" data-back>Resume</button>
     <button class="btn" data-act="restart" data-hostonly>Restart level</button>
     <button class="btn" data-act="skip" data-hostonly id="skip-btn">Skip level<small id="skip-note" hidden>Finish this level to unlock the next</small></button>
+    <button class="btn inst-btn" data-act="install" hidden>Install app</button>
     <button class="btn fs-btn" data-act="fullscreen" hidden>Full screen</button>
     <button class="btn" data-act="levels" id="levels-btn">Choose level</button>
     <button class="btn" data-act="quit" id="quit-btn">Back to title</button>
@@ -281,25 +294,15 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <button id="pbtn" data-act="pause" aria-label="Pause" hidden></button>
 <div id="online-count" class="off" hidden><i></i><span></span></div>
 <div id="toasts" aria-live="polite"></div>
-<div id="ios-hint" class="screen" hidden><div class="card">
-  <h2>Play in full screen</h2>
-  <p>On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.</p>
-  <ol>
-    <li><span>Tap Share</span> <svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg> <small>(on newer iPhones it is in the ••• menu)</small></li>
-    <li>Choose “Add to Home Screen”.</li>
-    <li>Open Swellrider from your Home Screen.</li>
-  </ol>
+<div id="install" class="screen" hidden><div class="card">
+  <div class="app"><img src="icon-192.png" alt=""><div><h2>Get the app</h2><p>Free, full screen and always on your Home Screen.</p></div></div>
+  <ol id="inst-steps"></ol>
+  <p id="inst-fresh" hidden>The app starts fresh: your name and finished levels stay in the browser.</p>
   <div class="list">
-    <button class="btn primary" id="ios-ok" data-back>Got it</button>
-    <button class="btn" id="ios-never">Don't show again</button>
-  </div>
-</div></div>
-<div id="fs-hint" class="screen" hidden><div class="card">
-  <h2>Full screen recommended</h2>
-  <p>Without the browser bars you see much more of the world ahead.</p>
-  <div class="list">
-    <button class="btn primary" id="fs-go">Full screen</button>
-    <button class="btn" id="fs-skip" data-back>Continue without full screen</button>
+    <button class="btn primary" id="inst-go">Install app</button>
+    <button class="btn" id="inst-later" data-back>Not now</button>
+    <button class="btn" id="inst-fs">Just full screen for now</button>
+    <button class="btn" id="inst-never">Don't show again</button>
   </div>
 </div></div>
 
@@ -331,12 +334,17 @@ const DE={
   'Share game':'Spiel teilen','Send friends the link to play together':'Schick Freunden den Link, um zusammen zu spielen',
   'Ride with me in Swellrider!':'Fahr mit mir in Swellrider!','Link copied. Send it to a friend!':'Link kopiert. Schick ihn einem Freund!','Send your friends this link: {0}':'Schick deinen Freunden diesen Link: {0}',
   'Leaderboard':'Bestenliste','The fastest times on every level':'Die schnellsten Zeiten jedes Levels',
-  'Play in full screen':'Im Vollbild spielen',
-  'On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.':'Auf iPhone und iPad nehmen die Browserleisten viel vom Bild weg. Leg Swellrider auf deinen Home-Bildschirm und starte es von dort: Es läuft im Vollbild und du siehst viel mehr von der Welt vor dir. Sehr empfohlen.',
-  'Tap Share':'Tippe auf Teilen','(on newer iPhones it is in the ••• menu)':'(auf neueren iPhones im •••-Menü)',
-  'Choose “Add to Home Screen”.':'Wähle „Zum Home-Bildschirm“.','Open Swellrider from your Home Screen.':'Öffne Swellrider vom Home-Bildschirm aus.',
-  'Got it':'Verstanden','Full screen recommended':'Vollbild empfohlen','Without the browser bars you see much more of the world ahead.':'Ohne die Browserleisten siehst du viel mehr von der Welt vor dir.',
-  'Continue without full screen':'Ohne Vollbild weiter',"Don't show again":'Nicht mehr anzeigen',
+  'Got it':'Verstanden',
+  'Install app':'App installieren','Full screen, right from your Home Screen':'Im Vollbild, direkt vom Home-Bildschirm',
+  'Get the app':'Hol dir die App','Free, full screen and always on your Home Screen.':'Gratis, im Vollbild und immer auf deinem Home-Bildschirm.',
+  'The app starts fresh: your name and finished levels stay in the browser.':'Die App fängt neu an: Dein Name und deine geschafften Level bleiben im Browser.',
+  'Just full screen for now':'Erstmal nur Vollbild','Not now':'Nicht jetzt',
+  'Tap the menu':'Tippe auf das Menü','Tap Share':'Tippe auf Teilen','It may be in the browser menu':'Eventuell im Browser-Menü',
+  'Tap “Add to Home Screen”':'Tippe auf „Zum Home-Bildschirm“','Scroll down to find it, then tap “Add”':'Scroll nach unten, dann „Hinzufügen“',
+  'Tap “Install app”':'Tippe auf „App installieren“','Or “Add to Home screen”':'Oder „Zum Startbildschirm hinzufügen“',
+  'Open this page in Safari':'Öffne diese Seite in Safari','Open this page in Chrome':'Öffne diese Seite in Chrome','Apps can’t be installed from in here':'Von hier aus geht die Installation nicht',
+  'Open Swellrider from your Home Screen':'Öffne Swellrider vom Home-Bildschirm',
+  "Don't show again":'Nicht mehr anzeigen',
   'Full screen':'Vollbild','Exit full screen':'Vollbild beenden','Hide the browser bars':'Browserleisten ausblenden',
   'Turn your phone sideways for a wider view.':'Dreh dein Handy quer für eine breitere Sicht.',
   'Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.':'Controller, Tastatur oder Touch. Drück im Spiel Menu oder Esc für die Steuerung und die Anleitung.',
@@ -478,10 +486,19 @@ const tr=t;
 })();
 
 let W=0,H=0,DPR=1;
+// local co-op needs a big screen and a keyboard or controllers: desktop only (a mouse or touchpad as the main pointer, not a phone or tablet)
+const IS_DESKTOP=(()=>{try{return matchMedia('(pointer: fine)').matches&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}catch(e){return true}})();
+// Phones and tablets: the game is offered as an app instead of a full screen button (see "install as an app" near the end).
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_ANDROID=/Android/i.test(navigator.userAgent);
+const IS_STANDALONE=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches}catch(e){return false}})();
+let installed=false;try{installed=localStorage.getItem('sw-installed')==='1'}catch(e){} // installed from this browser (Android)
+const canInstall=()=>(IS_IOS||IS_ANDROID)&&!IS_STANDALONE&&!installed;
 function fsLabels(){
   const on=!!document.fullscreenElement;
-  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled;b.firstChild.textContent=t(on?'Exit full screen':'Full screen');
+  document.querySelectorAll('.fs-btn').forEach(b=>{b.hidden=!document.fullscreenEnabled||(!on&&(canInstall()||(IS_STANDALONE&&!IS_DESKTOP)));b.firstChild.textContent=t(on?'Exit full screen':'Full screen');
     const sm=b.querySelector('small');if(sm)sm.hidden=on});
+  document.querySelectorAll('.inst-btn').forEach(b=>{b.hidden=!canInstall()});
 }
 document.addEventListener('fullscreenchange',fsLabels);fsLabels();
 const SAFE={t:0,b:0}; // the notch / home bar insets (CSS env()), read from a hidden probe on every resize
@@ -500,8 +517,6 @@ function resize(){resAt=performance.now();const pb=document.getElementById('safe
 const isTouch=(()=>{try{return matchMedia('(pointer: coarse)').matches||'ontouchstart' in window}catch(e){return false}})();
 let usedTouch=isTouch;
 let lastDev=isTouch?'touch':'keys'; // the input device used last: 'touch', 'keys' or 'pad' (the pause menu shows its controls)
-// local co-op needs a big screen and a keyboard or controllers: desktop only (a mouse or touchpad as the main pointer, not a phone or tablet)
-const IS_DESKTOP=(()=>{try{return matchMedia('(pointer: fine)').matches&&!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}catch(e){return true}})();
 addEventListener('resize',resize);resize();
 
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,mod=(a,n)=>((a%n)+n)%n,num=v=>Number.isFinite(v)?v:0;
@@ -709,7 +724,8 @@ const isUnlocked=i=>i<LEVELS.length&&(i<=0||isDone(i)||isDone(i-1));
 const openLevels=()=>LEVELS.map((_,i)=>i).filter(isUnlocked);
 // the level to offer first: the furthest open one not finished yet (else the furthest open one)
 const newestOpen=()=>{const o=openLevels();for(let k=o.length-1;k>=0;k--)if(!isDone(o[k]))return o[k];return o[o.length-1]};
-function unlockAfter(i){const n=LEVELS[mod(i,LEVELS.length)].id;if(doneSet.has(n))return;doneSet.add(n);try{localStorage.setItem('sw-done',JSON.stringify([...doneSet]))}catch(e){}}
+let instDue=false; // the install card is due (see "install as an app")
+function unlockAfter(i){const n=LEVELS[mod(i,LEVELS.length)].id;if(doneSet.has(n))return;if(!doneSet.size)instDue=true;doneSet.add(n);try{localStorage.setItem('sw-done',JSON.stringify([...doneSet]))}catch(e){}}
 function ground(x){return CUR(x)}
 // how much of the ground at x belongs to the level's landmark hills (the "peaks" in LEVELS; they are part of ground already)
 const peakAt=x=>{const p=L().peaks;if(!p)return 0;let v=0;for(const q of p)v+=hump(x,q);return v};
@@ -1849,7 +1865,7 @@ function netTick(dt){
 function showMenuStart(){let v=null;try{v=localStorage.getItem('sw-tut')}catch(e){}showScreen(v?'s-title':'s-tut')}
 const SCREENS=['s-name','s-tut','s-title','s-levels','s-online','s-ready','s-board','s-end'];
 let focusIdx=0;
-function menuOpen(){for(const h of ['fs-hint','ios-hint'])if(!$(h).hidden)return $(h);if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
+function menuOpen(){if(!$('install').hidden)return $('install');if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
   for(const s of SCREENS)$(s).hidden=s!==id;
   updateLobbyUI();
@@ -2087,6 +2103,7 @@ const ACT={
   restart(){requestRestart()},
   skip(){requestSkip()},
   guide(){$('guide').hidden=!$('guide').hidden},
+  install(){if(instEvt)runInstall();else showInstall()},
   fullscreen(){const d=document;
     if(d.fullscreenElement)d.exitFullscreen().catch(()=>{});
     else d.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},
@@ -2993,6 +3010,7 @@ function loop(t){
   watchFrames(dt);
   pollInput();
   tutTick();
+  if(instDue)offerInstall();
   if(net)netTick(dt);
   const frozen=paused||tutFrozen()||(net&&net.waitT>0);
   if(!frozen){time+=dt;update(dt);simulate(dt);postUpdate(dt)}
@@ -3003,29 +3021,64 @@ function loop(t){
 if(!IS_DESKTOP)$('local-btn').hidden=true;
 if(savedName)setNick(savedName);
 if(myName)showMenuStart();else showNameScreen();
-// iOS Safari has no full screen for web pages; a game started from the Home Screen gets the whole screen. Ask once per visit until dismissed for good.
-const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const IS_STANDALONE=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches}catch(e){return false}})();
-function showIosHint(force){
-  let never=false;try{never=localStorage.getItem('sw-ios-hint')==='0'}catch(e){}
-  if(!force&&(!IS_IOS||IS_STANDALONE||never))return;
-  $('ios-hint').hidden=false;
+/* ---------- install as an app (phones and tablets) ---------- */
+// Android browsers hand over their own install dialog (beforeinstallprompt), Chrome only after a tap and about 30 s on
+// the page; it may only open from a tap. iOS has no such call, and neither has Firefox: there the card shows the steps.
+// The card comes once per visit and again after the first finished level (instDue), never in the middle of a level.
+const I_DOTS='<svg viewBox="0 0 24 24"><path stroke-width="3.6" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
+  I_VDOTS='<svg viewBox="0 0 24 24"><path stroke-width="3.6" d="M12 5v.01M12 12v.01M12 19v.01"/></svg>',
+  I_SHARE='<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>',
+  I_ADD='<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>',
+  I_GET='<svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg>',
+  I_WEB='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+  I_APP='<img src="icon-192.png" alt="">';
+function installSteps(){ // [icon, what to do, small note]
+  const ua=navigator.userAgent,open=[I_APP,t('Open Swellrider from your Home Screen')];
+  const inApp=/FBAN|FBAV|Instagram|; wv\)/.test(ua)||(IS_IOS&&!/Safari\//.test(ua)); // a page opened inside another app
+  if(inApp)return[[I_WEB,t(IS_IOS?'Open this page in Safari':'Open this page in Chrome'),t('Apps can’t be installed from in here')]];
+  if(!IS_IOS)return[[I_VDOTS,t('Tap the menu')],[I_GET,t('Tap “Install app”'),t('Or “Add to Home screen”')],open];
+  // Safari on iPhone keeps Share behind its ••• button since iOS 26 (the version is in "Version/26", the OS number is frozen)
+  const v=+(ua.match(/Version\/(\d+)/)||[])[1]||0,dots=v>=26&&/iPhone|iPod/.test(ua);
+  return[...(dots?[[I_DOTS,t('Tap the menu')]]:[]),[I_SHARE,t('Tap Share'),v?'':t('It may be in the browser menu')],
+    [I_ADD,t('Tap “Add to Home Screen”'),t('Scroll down to find it, then tap “Add”')],open];
 }
-$('ios-ok').onclick=()=>{$('ios-hint').hidden=true};
-$('ios-never').onclick=()=>{try{localStorage.setItem('sw-ios-hint','0')}catch(e){}$('ios-hint').hidden=true};
-showIosHint();
-// Android: browsers there can go full screen, but only from a tap. Offer it when the game opens and whenever the tab
-// comes back (leaving the browser drops full screen), unless already full screen or started as an installed app.
-const IS_ANDROID=/Android/i.test(navigator.userAgent);
-function showFsHint(force){
-  if(!force&&(!IS_ANDROID||IS_STANDALONE||!document.fullscreenEnabled||document.fullscreenElement))return;
-  $('fs-hint').hidden=false;requestAnimationFrame(()=>setFocus($('fs-hint'),0));
+let instEvt=null,instSeen=false;
+function showInstall(){
+  const ol=$('inst-steps');ol.textContent='';ol.hidden=!!instEvt;
+  if(!instEvt)for(const [ic,tx,note] of installSteps()){
+    const l=document.createElement('li'),i=document.createElement('i'),d=document.createElement('div');i.innerHTML=ic;d.textContent=tx;
+    if(note){const sm=document.createElement('small');sm.textContent=note;d.append(sm)}
+    l.append(i,d);ol.append(l)}
+  $('inst-go').hidden=!instEvt;$('inst-fs').hidden=!!instEvt||!IS_ANDROID||!document.fullscreenEnabled||!!document.fullscreenElement;
+  $('inst-later').textContent=t(instEvt?'Not now':'Got it');
+  $('inst-fresh').hidden=!IS_IOS||!doneSet.size; // a Home Screen app on iOS has its own storage
+  $('install').hidden=false;requestAnimationFrame(()=>setFocus($('install'),0));
 }
-$('fs-go').onclick=()=>{$('fs-hint').hidden=true;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
-$('fs-skip').onclick=()=>{$('fs-hint').hidden=true};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){showFsHint();if(!$('s-title').hidden)checkUpdate()}});
-document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)$('fs-hint').hidden=true});
-showFsHint();
+const hideInstall=()=>{$('install').hidden=true};
+function offerInstall(){ // on its own: only over a menu or a level's intro card
+  // Chrome's dialog isn't ready yet: wait for it rather than explain the long way
+  if(!instEvt&&IS_ANDROID&&'onbeforeinstallprompt' in window)return;
+  const m=menuOpen();
+  if(m?!['s-name','s-tut','s-title','s-end'].includes(m.id)||document.activeElement===$('name-in')&&$('name-in').value:!(state==='intro'&&inGame()&&!tutOn))return;
+  let never=false;try{never=localStorage.getItem('sw-inst-hint')==='0'||localStorage.getItem('sw-ios-hint')==='0'}catch(e){}
+  if(!canInstall()||never){instDue=false;return}
+  instDue=false;instSeen=true;showInstall();
+}
+function runInstall(){const e=instEvt;instEvt=null;hideInstall();if(e)e.prompt().catch(()=>{})} // the event works only once
+addEventListener('beforeinstallprompt',e=>{
+  if(!IS_ANDROID)return; // desktop browsers keep their own install button
+  e.preventDefault();instEvt=e;
+  if(installed){installed=false;try{localStorage.removeItem('sw-installed')}catch(x){}} // it was removed again
+  fsLabels();if(!$('install').hidden)showInstall();else if(!instSeen)instDue=true;
+});
+addEventListener('appinstalled',()=>{installed=true;instEvt=null;instDue=false;try{localStorage.setItem('sw-installed','1')}catch(e){}hideInstall();fsLabels()});
+$('inst-go').onclick=runInstall;
+$('inst-fs').onclick=()=>{hideInstall();ACT.fullscreen()};
+$('inst-later').onclick=hideInstall;
+$('inst-never').onclick=()=>{try{localStorage.setItem('sw-inst-hint','0')}catch(e){}hideInstall()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('s-title').hidden)checkUpdate()});
+if(canInstall())instDue=true;
+fsLabels();
 requestAnimationFrame(t=>{last=t;loop(t)});
 }
 </script>
