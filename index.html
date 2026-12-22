@@ -175,6 +175,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <div class="list">
     <button class="btn update" id="update-btn" data-act="reload" hidden>A newer version is out<small>Reload to see the same players as everyone else</small></button>
     <button class="btn primary" data-act="online">Online<small>See who's online and ask them to play</small></button>
+    <button class="btn" data-act="share">Share game<small>Send friends the link to play together</small></button>
     <button class="btn" data-act="solo">Single player<small>Ride alone. Your partner's ball is broken, so it's a long way</small></button>
     <button class="btn" data-act="tutorial" id="tut-btn">Tutorial<small>Learn to ride, step by step</small></button>
     <button class="btn" data-act="local" id="local-btn">Local co-op<small>Two players on this screen, split top and bottom</small></button>
@@ -327,6 +328,8 @@ const DE={
   'Single player':'Einzelspieler','Ride alone. Your partner\'s ball is broken, so it\'s a long way':'Fahr allein. Die Kugel deines Partners ist kaputt, der Weg ist also lang',
   'Local co-op':'Lokal zu zweit','Two players on this screen, split top and bottom':'Zwei Spieler an diesem Bildschirm, oben und unten geteilt',
   'Online':'Online','Each player on their own device':'Jeder Spieler am eigenen Gerät',
+  'Share game':'Spiel teilen','Send friends the link to play together':'Schick Freunden den Link, um zusammen zu spielen',
+  'Ride with me in Swellrider!':'Fahr mit mir in Swellrider!','Link copied. Send it to a friend!':'Link kopiert. Schick ihn einem Freund!','Send your friends this link: {0}':'Schick deinen Freunden diesen Link: {0}',
   'Leaderboard':'Bestenliste','The fastest times on every level':'Die schnellsten Zeiten jedes Levels',
   'Play in full screen':'Im Vollbild spielen',
   'On iPhone and iPad the browser bars take up a lot of the view. Add Swellrider to your Home Screen and start it from there: it runs in full screen and you see much more of the world ahead. Highly recommended.':'Auf iPhone und iPad nehmen die Browserleisten viel vom Bild weg. Leg Swellrider auf deinen Home-Bildschirm und starte es von dort: Es läuft im Vollbild und du siehst viel mehr von der Welt vor dir. Sehr empfohlen.',
@@ -2039,6 +2042,17 @@ document.addEventListener('click',e=>{
   if(b.id==='pbtn')b.blur();
   const a=b.dataset.act;if(a&&ACT[a])ACT[a](b);
 });
+// The installed app has no address bar to copy the link from. Phones and tablets open the system's share sheet, desktops
+// copy the link. A controller press doesn't count as a tap for the browser, so both can be refused: then show the link.
+const GAME_URL='https://swellrider.app/';
+async function shareGame(){
+  if(!IS_DESKTOP&&navigator.share){
+    try{await navigator.share({title:'Swellrider',text:t('Ride with me in Swellrider!'),url:GAME_URL});return}
+    catch(e){if(e&&e.name==='AbortError')return} // closed the share sheet
+  }
+  try{await navigator.clipboard.writeText(GAME_URL);notify(t('Link copied. Send it to a friend!'))}
+  catch(e){notify(t('Send your friends this link: {0}','swellrider.app'))}
+}
 const ACT={
   namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showMenuStart()},
   rename(){showNameScreen()},
@@ -2055,6 +2069,7 @@ const ACT={
   },
   online(){showScreen('s-online');if(netKind==='p2p-lazy')startP2P()},
   reload(){location.reload()},
+  share(){shareGame()},
   ask(b){askToPlay(b.dataset.peer,b.dataset.name||t('someone'))},
   accept(b){acceptRequest(b.dataset.c,b.dataset.name||t('someone'))},
   decline(b){declineRequest(b.dataset.c)},
