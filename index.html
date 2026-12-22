@@ -33,6 +33,13 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .card.wide{width:min(680px,100%)}
 /* auto margins centre the card, but unlike place-items:center they let a card taller than the screen scroll to its top */
 .screen>.card{margin:auto 0}
+/* menus with long lists: the card is never taller than the screen, its middle scrolls and Back stays at the bottom */
+.screen.fit{grid-template-rows:minmax(0,1fr)}
+.fit>.card{max-height:100%;grid-template-rows:auto minmax(0,1fr) auto}
+/* the padding leaves room for the focus ring and for the soft fade at both ends, the margins take it back */
+.scroll{display:grid;gap:inherit;align-content:start;overflow:auto;overscroll-behavior:contain;padding:12px 10px;margin:-12px -10px;
+  -webkit-mask-image:linear-gradient(transparent,#000 12px calc(100% - 12px),transparent);mask-image:linear-gradient(transparent,#000 12px calc(100% - 12px),transparent)}
+.scroll .btn{scroll-margin:12px}
 /* short screens (a phone held sideways): tighter cards and buttons so menus need less scrolling */
 @media (max-height:520px){
   .card{padding:16px 18px;gap:10px;border-radius:18px}
@@ -224,9 +231,9 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <p>Controller, keyboard or touch. Press Menu or Esc in a game for the controls and how to play.</p>
 </div></div>
 
-<div id="s-levels" class="screen" hidden><div class="card wide">
+<div id="s-levels" class="screen fit" hidden><div class="card wide">
   <h2>Choose a level</h2>
-  <div id="levels" class="levels"></div>
+  <div class="scroll"><div id="levels" class="levels"></div></div>
   <div class="list"><button class="btn ib" id="levels-back" data-act="back" data-to="s-title" data-back><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div>
 </div></div>
 
@@ -242,25 +249,30 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   </div>
 </div></div>
 
-<div id="s-online" class="screen" hidden><div class="card">
+<div id="s-online" class="screen fit" hidden><div class="card">
   <h2>Online</h2>
-  <p>Everyone who has the game open right now. Ask someone to play: they can accept or decline.</p>
-  <div id="people" class="list"></div>
-  <p id="people-empty" hidden>Nobody else is online right now. Send a friend the link.</p>
-  <p id="online-note" class="msg">Connecting…</p>
-  <div class="list"><button class="btn ib" data-act="share"><svg aria-hidden="true"><use href="#i-share"/></svg>Share game</button><button class="btn ib" data-act="back" data-to="s-title" data-back><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div>
+  <div class="scroll">
+    <p>Everyone who has the game open right now. Ask someone to play: they can accept or decline.</p>
+    <div id="people" class="list"></div>
+    <p id="people-empty" hidden>Nobody else is online right now. Send a friend the link.</p>
+    <p id="online-note" class="msg">Connecting…</p>
+    <button class="btn ib" data-act="share"><svg aria-hidden="true"><use href="#i-share"/></svg>Share game</button>
+  </div>
+  <div class="list"><button class="btn ib" data-act="back" data-to="s-title" data-back><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div>
 </div></div>
 
-<div id="s-board" class="screen" hidden><div class="card">
+<div id="s-board" class="screen fit" hidden><div class="card">
   <h2>Leaderboard</h2>
-  <div class="seg" id="board-seg"><button class="btn" data-act="boardpairs">Pairs</button><button class="btn" data-act="boardsolo">Single player</button></div>
-  <div class="boardnav">
-    <button class="btn" data-act="boardprev" data-skip aria-label="Previous level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <b id="board-level"></b>
-    <button class="btn" data-act="boardnext" data-skip aria-label="Next level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="scroll">
+    <div class="seg" id="board-seg"><button class="btn" data-act="boardpairs">Pairs</button><button class="btn" data-act="boardsolo">Single player</button></div>
+    <div class="boardnav">
+      <button class="btn" data-act="boardprev" data-skip aria-label="Previous level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <b id="board-level"></b>
+      <button class="btn" data-act="boardnext" data-skip aria-label="Next level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <ol id="board-list" class="board"></ol>
+    <p id="board-msg"></p>
   </div>
-  <ol id="board-list" class="board"></ol>
-  <p id="board-msg"></p>
   <div class="list"><button class="btn ib" data-act="back" data-to="s-title" data-back><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div>
 </div></div>
 
@@ -1913,13 +1925,15 @@ function navMove(m,dir){
   // move to the nearest item in that direction (grids like the level picker); when nothing lies that way,
   // step through the list as before (left / right in a list, wrapping at the ends)
   const c=f[i]&&f[i].getBoundingClientRect();let best=-1,bs=Infinity;
+  const box=c&&f[i].closest('.scroll'); // a scrolling list: go through all of it before leaving it, and enter it only where it is in view
   if(c){const cx=c.left+c.width/2,cy=c.top+c.height/2,hz=dir==='l'||dir==='r',sg=dir==='u'||dir==='l'?-1:1;
-    f.forEach((b,j)=>{if(j===i)return;const r=b.getBoundingClientRect();
+    f.forEach((b,j)=>{if(j===i)return;const r=b.getBoundingClientRect(),bx=b.closest('.scroll');
+      if(bx&&bx!==box){const v=bx.getBoundingClientRect();if(r.bottom>v.bottom+4||r.top<v.top-4)return}
       const along=sg*(hz?r.left+r.width/2-cx:r.top+r.height/2-cy),mid=Math.abs(hz?r.top+r.height/2-cy:r.left+r.width/2-cx);
       const gap=hz?(sg>0?r.left-c.right:c.left-r.right):(sg>0?r.top-c.bottom:c.top-r.bottom);
       const off=hz?Math.max(0,r.top-c.bottom,c.top-r.bottom):Math.max(0,r.left-c.right,c.left-r.right); // 0 when in the same row / column
       if(along<=4||gap<-4||(hz&&off>0))return; // beyond the current item in that direction; left / right stay in the row
-      const sc=gap+off*0.5+mid*0.01;if(sc<bs){bs=sc;best=j}})}
+      const sc=gap+off*0.5+mid*0.01+(bx===box?0:1e5);if(sc<bs){bs=sc;best=j}})}
   setFocus(m,best>=0?best:i+(dir==='u'||dir==='l'?-1:1));
 }
 function navActivate(m){const f=focusables(m),el=f[curFocus(m)];if(!el)return;if(el.tagName==='INPUT')el.focus();else el.click()}
