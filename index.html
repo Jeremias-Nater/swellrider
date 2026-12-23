@@ -116,6 +116,12 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 .person .ask{grid-column:2;grid-row:1/3;font-size:13px;font-weight:600;color:var(--p1);padding:6px 12px;border-radius:999px;background:rgba(111,242,224,.1)}
 .person.me{cursor:default;opacity:.75}
 .person[disabled] .ask{display:none}
+.people{display:grid;gap:8px}
+.people h3{margin:6px 0 -2px}
+.friend{display:flex;align-items:center;gap:12px;cursor:default}
+.friend>span{flex:1;overflow-wrap:anywhere}
+.friend .chip{min-height:38px;color:var(--p1)}
+.card .code{margin:0;padding:12px 0;border-radius:14px;background:rgba(0,0,0,.25);text-align:center;font:700 clamp(26px,8vw,34px)/1.2 var(--ui);letter-spacing:.08em;color:var(--gold);-webkit-user-select:text;user-select:text}
 .msg{min-height:1.5em;color:var(--gold)!important}
 .boardnav{display:grid;grid-template-columns:50px 1fr 50px;gap:10px;align-items:center}
 .boardnav .btn{padding:0;width:50px;height:50px;min-height:0;border-radius:50%;display:grid;place-items:center}
@@ -176,6 +182,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.5-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></symbol>
   <symbol id="i-cap" viewBox="0 0 24 24"><path d="M12 4.5L2.5 9.3 12 14l9.5-4.7zM6.5 11.5v5c1.5 1.4 3.3 2 5.5 2s4-.6 5.5-2v-5M21.5 9.3v5.7"/></symbol>
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.5-3.7 2.9-5.6 6.5-5.6s6 1.9 6.5 5.6M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.9c2 .8 3.2 2.5 3.5 5.1"/></symbol>
+  <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c.5-3.8 3-5.7 6.7-5.7 1.6 0 3 .4 4.1 1.1M18 13.5v6M15 16.5h6"/></symbol>
   <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7.5 4h9v6a4.5 4.5 0 0 1-9 0zM7.5 5.5h-4V7a4 4 0 0 0 4 4M16.5 5.5h4V7a4 4 0 0 1-4 4M12 14.5V20M8 20h8"/></symbol>
   <symbol id="i-get" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
@@ -200,6 +207,38 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
     <button class="btn ib primary" id="name-go" data-act="namego" disabled><svg aria-hidden="true"><use href="#i-next"/></svg>Continue</button>
     <button class="btn ib" id="name-back" data-act="back" data-to="s-title" data-back hidden><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button>
   </div>
+  <div class="list" id="name-move" hidden>
+    <label class="field">Already played? Enter your code<input id="move-in" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-enter="take" placeholder="ABCD 2345"></label>
+    <button class="btn ib" data-act="take"><svg aria-hidden="true"><use href="#i-get"/></svg>Bring my rider over</button>
+    <p id="move-msg" class="msg"></p>
+  </div>
+</div></div>
+
+<div id="s-friend" class="screen" hidden><div class="card">
+  <h1 class="logo">SWELLRIDER</h1>
+  <h2 id="friend-ask"></h2>
+  <p>You will see each other, and each other’s friends, online and on the leaderboard.</p>
+  <div class="list">
+    <button class="btn ib primary" data-act="friendadd"><svg aria-hidden="true"><use href="#i-check"/></svg><span id="friend-add"></span></button>
+    <button class="btn ib" data-act="friendno" data-back><svg aria-hidden="true"><use href="#i-close"/></svg>Not now</button>
+  </div>
+  <div class="list" id="friend-app" hidden>
+    <p>Do you have the app? Copy the link and paste it there under Friends.</p>
+    <button class="btn ib" data-act="friendcopy"><svg aria-hidden="true"><use href="#i-share"/></svg>Copy link</button>
+  </div>
+</div></div>
+
+<div id="s-friends" class="screen fit" hidden><div class="card">
+  <h2>Friends</h2>
+  <div class="scroll">
+    <p>Each link adds one friend. After that it just opens the game.</p>
+    <button class="btn ib primary" data-act="share"><svg aria-hidden="true"><use href="#i-share"/></svg>Invite a friend</button>
+    <label class="field">Got a link? Paste it here<input id="link-in" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-enter="paste" placeholder="swellrider.app/?f=…"></label>
+    <p id="friends-msg" class="msg" hidden></p>
+    <h3>Your friends</h3>
+    <div id="friends-list" class="people"></div>
+  </div>
+  <div class="list"><button class="btn ib" data-act="back" data-to="s-title" data-back><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div>
 </div></div>
 
 <div id="s-tut" class="screen" hidden><div class="card">
@@ -219,6 +258,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
   <div class="list">
     <button class="btn ib update" id="update-btn" data-act="reload" hidden><svg aria-hidden="true"><use href="#i-reload"/></svg>A newer version is out</button>
     <button class="btn ib primary" data-act="online"><svg aria-hidden="true"><use href="#i-globe"/></svg>Online</button>
+    <button class="btn ib" data-act="friends"><svg aria-hidden="true"><use href="#i-friends"/></svg>Friends</button>
     <button class="btn ib" data-act="share"><svg aria-hidden="true"><use href="#i-share"/></svg>Share game</button>
     <button class="btn ib" data-act="solo"><svg aria-hidden="true"><use href="#i-person"/></svg>Single player</button>
     <button class="btn ib" data-act="tutorial" id="tut-btn"><svg aria-hidden="true"><use href="#i-cap"/></svg>Tutorial</button>
@@ -252,8 +292,8 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <div id="s-online" class="screen fit" hidden><div class="card">
   <h2>Online</h2>
   <div class="scroll">
-    <p>Everyone who has the game open right now. Ask someone to play: they can accept or decline.</p>
-    <div id="people" class="list"></div>
+    <div class="seg" id="online-scope"><button class="btn" data-act="circle">My circle</button><button class="btn" data-act="everyone">Everyone</button></div>
+    <div id="people" class="people"></div>
     <p id="people-empty" hidden>Nobody else is online right now. Send a friend the link.</p>
     <p id="online-note" class="msg">Connecting…</p>
     <button class="btn ib" data-act="share"><svg aria-hidden="true"><use href="#i-share"/></svg>Share game</button>
@@ -264,6 +304,7 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <div id="s-board" class="screen fit" hidden><div class="card">
   <h2>Leaderboard</h2>
   <div class="scroll">
+    <div class="seg" id="board-scope"><button class="btn" data-act="circle">My circle</button><button class="btn" data-act="everyone">Everyone</button></div>
     <div class="seg" id="board-seg"><button class="btn" data-act="boardpairs">Pairs</button><button class="btn" data-act="boardsolo">Single player</button></div>
     <div class="boardnav">
       <button class="btn" data-act="boardprev" data-skip aria-label="Previous level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -336,6 +377,10 @@ kbd{font:600 12px var(--ui);background:rgba(255,255,255,.07);border:1px solid va
 <div id="install" class="screen" hidden><div class="card">
   <div class="app"><img src="icon-192.png" alt=""><div><h2>Get the app</h2><p>Free, full screen and always on your Home Screen.</p></div></div>
   <ol id="inst-steps"></ol>
+  <div class="list" id="inst-move" hidden>
+    <p>Type this code in the app to bring your name, friends and levels. It works once, for one hour.</p>
+    <p class="code" id="inst-code"></p>
+  </div>
   <p id="inst-fresh" hidden>The app starts fresh: your name and finished levels stay in the browser.</p>
   <div class="list">
     <button class="btn ib primary" id="inst-go"><svg aria-hidden="true"><use href="#i-get"/></svg>Install app</button>
@@ -373,8 +418,25 @@ const DE={
   'Local co-op':'Lokal zu zweit',
   'Online':'Online','Each player on their own device':'Jeder Spieler am eigenen Gerät',
   'Share game':'Spiel teilen',
-  'Ride with me in Swellrider!':'Fahr mit mir in Swellrider!','Link copied. Send it to a friend!':'Link kopiert. Schick ihn einem Freund!','Send your friends this link: {0}':'Schick deinen Freunden diesen Link: {0}',
+  'Ride with me in Swellrider!':'Fahr mit mir in Swellrider!','Link copied. Send it to a friend!':'Link kopiert. Schick ihn einem Freund!','Send a friend this link: {0}':'Schick einem Freund diesen Link: {0}',
   'Leaderboard':'Bestenliste',
+  // friends
+  'Friends':'Freunde','Your friends':'Deine Freunde','Friends of friends':'Freunde von Freunden','My circle':'Mein Kreis','Everyone':'Alle',
+  'Each link adds one friend. After that it just opens the game.':'Jeder Link fügt einen Freund hinzu. Danach öffnet er nur noch das Spiel.',
+  'Invite a friend':'Freund einladen','Got a link? Paste it here':'Hast du einen Link? Füg ihn hier ein',
+  'You have no friends here yet.':'Du hast hier noch keine Freunde.','Remove':'Entfernen','Sure?':'Sicher?','Not online':'Nicht online',
+  '{0} wants to be friends':'{0} möchte mit dir befreundet sein','Add {0}':'{0} hinzufügen',
+  'You will see each other, and each other’s friends, online and on the leaderboard.':'Ihr seht euch und eure Freunde gegenseitig, online und in der Bestenliste.',
+  'Do you have the app? Copy the link and paste it there under Friends.':'Hast du die App? Kopier den Link und füg ihn dort unter Freunde ein.',
+  'Copy link':'Link kopieren','Link copied.':'Link kopiert.',
+  'You and {0} are friends now.':'Du und {0} seid jetzt befreundet.','You and {0} are friends already.':'Du und {0} seid schon befreundet.','This link no longer adds a friend.':'Dieser Link fügt keinen Freund mehr hinzu.','This is not a friend link.':'Das ist kein Freundeslink.',
+  'Your friends list is full.':'Die Freundesliste ist voll.','That didn’t work. Check your internet connection and try again.':'Das hat nicht geklappt. Prüf deine Internetverbindung und versuch es noch einmal.',
+  'Friend of {0}':'Befreundet mit {0}',
+  'Nobody from your circle is online. Look under Everyone or invite a friend.':'Aus deinem Kreis ist niemand online. Schau unter Alle oder lade einen Freund ein.',
+  'No times from your circle yet.':'Noch keine Zeiten aus deinem Kreis.',
+  'Already played? Enter your code':'Schon gespielt? Gib deinen Code ein','Bring my rider over':'Meinen Fahrer übernehmen',
+  'This code doesn’t work. Get a new one in the browser.':'Dieser Code gilt nicht. Hol dir im Browser einen neuen.',
+  'Type this code in the app to bring your name, friends and levels. It works once, for one hour.':'Gib diesen Code in der App ein, um Name, Freunde und Level mitzunehmen. Er gilt einmal, eine Stunde lang.',
   'Got it':'Verstanden',
   'Install app':'App installieren',
   'Get the app':'Hol dir die App','Free, full screen and always on your Home Screen.':'Gratis, im Vollbild und immer auf deinem Home-Bildschirm.',
@@ -467,7 +529,6 @@ const DE={
   'BOOST':'BOOST','GRAVITY':'SCHWERKRAFT','Hold the left half':'Linke Hälfte halten','Hold the right half':'Rechte Hälfte halten',
   'Alone: your partner’s ball is broken and waits at its start, so you ride the whole way. With a teammate you’d meet in the middle.':'Allein: Die Kugel deines Partners ist kaputt und wartet an ihrem Start, du fährst also den ganzen Weg. Zu zweit würdet ihr euch in der Mitte treffen.',
   'Waiting for {0}…':'Warte auf {0}…',
-  'Everyone who has the game open right now. Ask someone to play: they can accept or decline.':'Alle, die das Spiel gerade offen haben. Frag jemanden zum Spielen an: Er kann annehmen oder ablehnen.',
   'Nobody else is online right now. Send a friend the link.':'Gerade ist sonst niemand online. Schick einem Freund den Link.',
   'If they come back within 30 seconds, you carry on where you were.':'Kommt dein Partner innert 30 Sekunden zurück, geht es dort weiter, wo ihr wart.',
   'Could not reach the game server. Check your internet connection. Trying again…':'Der Spielserver ist nicht erreichbar. Prüf deine Internetverbindung. Neuer Versuch folgt…',
@@ -1418,14 +1479,14 @@ function winBanner(t){
   const level=L().id; // the leaderboard key
   if(online()&&net.role==='host'){
     const a=myName,b=net.partnerName;
-    boardPost(level,a,b,t).then(j=>{
+    boardPost(level,a,b,t,circle.id,partnerRider()).then(j=>{
       if(!j||!Array.isArray(j.top))return;
       if(L().id===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b};
       send({k:'board',lv:level,top:j.top,rank:j.rank,best:j.best});
     }).catch(()=>{});
   }else if(mode==='solo'){
     const a=myName;
-    boardPost(level+' solo',a,a,t).then(j=>{if(j&&Array.isArray(j.top)&&L().id===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b:a,solo:true}}).catch(()=>{});
+    boardPost(level+' solo',a,a,t,circle.id,circle.id).then(j=>{if(j&&Array.isArray(j.top)&&L().id===level&&state==='win')winBoard={top:j.top,rank:j.rank,best:j.best,a,b:a,solo:true}}).catch(()=>{});
   }else if(!online())boardGet(level).then(j=>{if(j&&Array.isArray(j.top)&&L().id===level&&state==='win')winBoard={top:j.top}}).catch(()=>{});
 }
 // ---------- leaderboard (stored by the server, see hub-worker/) ----------
@@ -1437,8 +1498,8 @@ async function boardGet(level){
   const r=await fetch(boardURL()+'?level='+encodeURIComponent(level),{cache:'no-store'});if(!r.ok)throw new Error('board '+r.status);
   const j=await r.json();return{top:cleanBoard(j.top)};
 }
-async function boardPost(level,a,b,t){
-  const r=await fetch(boardURL(),{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({level,a,b,t})});
+async function boardPost(level,a,b,t,ra,rb){ // ra, rb: the riders' public ids, for the circle's board
+  const r=await fetch(boardURL(),{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({level,a,b,t,ra,rb})});
   if(!r.ok)throw new Error('board '+r.status);
   const j=await r.json();return{top:cleanBoard(j.top),rank:num(j.rank)|0,best:num(j.best)};
 }
@@ -1454,9 +1515,11 @@ function showBoard(){
   $('board-level').textContent=t('Level')+' '+(boardLevel+1)+' · '+t(lv.name);
   list.textContent='';$('board-msg').textContent=t('Loading…');
   for(const b of document.querySelectorAll('#board-seg .btn'))b.classList.toggle('on',(b.dataset.act==='boardsolo')===boardSolo);
-  boardGet(lv.id+(boardSolo?' solo':'')).then(j=>{
+  scopeTabs('board-scope');
+  const key=lv.id+(boardSolo?' solo':'');
+  (scope==='circle'?circleBoard(key):boardGet(key)).then(j=>{
     if(req!==boardReq)return;
-    $('board-msg').textContent=j.top.length?'':t(boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.');
+    $('board-msg').textContent=j.top.length?'':scope==='circle'?t('No times from your circle yet.'):t(boardSolo?'No times yet. Finish this level in single player to be the first.':'No times yet. Finish this level online to be the first.');
     const me=String(myName).toLowerCase();
     j.top.forEach((e,i)=>{
       const row=document.createElement('li');if(e.a.toLowerCase()===me||e.b.toLowerCase()===me)row.className='me';
@@ -1710,7 +1773,7 @@ function startP2P(){ // connects once the player has a name, to show who's onlin
     try{
       const lobby=await hubRoom('lobby');
       roomNS=Object.assign({},lobby,{join:n=>hubRoom(n)});netKind='p2p';lobbyAt=performance.now()-8000;
-      lastAct='';lobby.presence({nm:myName,a:activity()});
+      lastAct='';lobby.presence({nm:myName,a:activity(),r:circle.id,fr:lastAdded});
       roomNS.onPeers(()=>updateLobbyUI());
     }catch(e){console.error(e);p2pErr=true;p2pLoading=null}
     updateOnlineAvail();
@@ -1735,9 +1798,141 @@ function setNick(v){
   if(netKind==='p2p'&&roomNS)roomNS.presence({nm:n}).catch(()=>{});
   else if(netKind==='p2p-lazy')startP2P();
   if(net)net.room.presence({nm:n}).catch(()=>{});
+  signIn();
 }
-function showNameScreen(){$('name-in').value='';$('name-go').disabled=true;$('name-back').hidden=!myName;showScreen('s-name')}
+function showNameScreen(){$('name-in').value='';$('name-move').hidden=!!myName||!(IS_IOS&&IS_STANDALONE);$('name-go').disabled=true;$('name-back').hidden=!myName;showScreen('s-name')}
+$('link-in').addEventListener('input',e=>{if(linkCode(e.target.value))pasteLink()});
 $('name-in').addEventListener('input',e=>{$('name-go').disabled=!cleanName(e.target.value)});
+/* ---------- friends (kept by the server, see "riders and friends" in hub-worker/worker.js) ---------- */
+// This browser's rider: a secret key made once (sw-key). The server turns it into a public id (circle.id), which goes
+// out in presence (`r`) and with leaderboard times. circle: friends and friends of friends, from the server.
+// A browser that has a name but no key played before friends existed: it signs in with `old` (sw-old, until the server
+// has answered once) and is friends with everyone else who had played by then (owner).
+const store=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}},stored=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const isRider=v=>typeof v==='string'&&/^[a-f0-9]{20}$/.test(v);
+const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+let riderKey=stored('sw-key')||'',circle={id:null,friends:[],fof:[]},scope='circle',signP=null,signAt=-1e9;
+if(!/^[a-z0-9]{32}$/.test(riderKey)){
+  riderKey=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');
+  store('sw-key',riderKey);if(savedName)store('sw-old','1');
+}
+async function meApi(d,keep){
+  const r=await fetch(HUB_URL.replace(/^ws/,'http')+'/me',{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({key:riderKey,...d}),keepalive:!!keep});
+  if(!r.ok)throw new Error('me '+r.status);
+  return r.json();
+}
+function setCircle(j){
+  const list=l=>(Array.isArray(l)?l:[]).filter(x=>x&&isRider(x.id)).map(x=>({id:x.id,nm:cleanName(x.nm)||'?',via:cleanName(x.via)}));
+  if(!isRider(j.id))return;
+  circle={id:j.id,friends:list(j.friends),fof:list(j.fof)};
+  if(netKind==='p2p'&&roomNS)roomNS.presence({r:circle.id}).catch(()=>{});
+  if(net)net.room.presence({r:circle.id}).catch(()=>{});
+  updateLobbyUI();
+}
+function signIn(){ // tells the server my name and gets my circle
+  if(!myName||(window.claude&&window.claude.use))return Promise.resolve(false);
+  signAt=performance.now();
+  const p=signP=meApi({do:'hello',nm:myName,old:stored('sw-old')==='1'}).then(async j=>{
+    store('sw-old',null);if(p===signP)setCircle(j);
+    for(const c of pendingInvites())sendInvite(c);
+    checkLink();return true;
+  }).catch(()=>false);
+  return p;
+}
+const refreshCircle=()=>{if(performance.now()-signAt>5000)signIn()};
+async function circleBoard(level){
+  if(!circle.id&&!await(signP||signIn())&&!await signIn())throw new Error('not signed in');
+  return{top:cleanBoard((await meApi({do:'board',level})).top)};
+}
+// Links: made here so the share sheet can open at once, and told to the server at the same time. One that didn't get
+// through is sent again at the next sign-in.
+const pendingInvites=()=>{try{const a=JSON.parse(stored('sw-inv')||'[]');return Array.isArray(a)?a.slice(-20):[]}catch(e){return[]}};
+function sendInvite(c){meApi({do:'invite',code:c},true).then(()=>store('sw-inv',JSON.stringify(pendingInvites().filter(x=>x!==c)))).catch(()=>{})}
+function newInvite(){ // a link that adds one friend
+  let c='';while(c.length<10)for(const x of crypto.getRandomValues(new Uint8Array(20)))if(x<248&&c.length<10)c+=CODE_CH[x%31];
+  store('sw-inv',JSON.stringify([...pendingInvites(),c]));sendInvite(c);
+  return linkFor(c);
+}
+const linkFor=c=>{const u=new URL(GAME_URL);u.searchParams.set('f',c);return u.href};
+const linkCode=v=>{const m=String(v).trim().match(/(?:[?&]f=|^)([A-HJKMNP-Z2-9]{10})(?=$|[&#\s])/);return m?m[1]:''};
+// Opened with a link (?f=code): kept in sw-f until it is answered, so entering a name first or a reload doesn't lose it.
+let lastAdded=null,ask=null,askBack=null; // {code, nm} while the server says this link still adds a friend
+{const c=linkCode(location.search);if(new URLSearchParams(location.search).has('f')){
+  if(c)store('sw-f',c);const u=new URL(location.href);u.searchParams.delete('f');history.replaceState(null,'',u)}}
+async function checkLink(){
+  const c=stored('sw-f');if(!c||ask)return;
+  try{const j=await meApi({do:'peek',code:c});if(j.nm&&!j.friend)ask={code:c,nm:cleanName(j.nm)||'?'};else store('sw-f',null)}catch(e){return}
+  if(ask&&(!$('s-title').hidden||!$('s-tut').hidden)){askBack=null;showScreen('s-friend')}
+}
+async function pasteLink(){
+  const inp=$('link-in'),c=linkCode(inp.value),msg=x=>{$('friends-msg').textContent=x;$('friends-msg').hidden=!x};
+  if(!inp.value.trim()){msg('');return}
+  if(!c){msg(t('This is not a friend link.'));return}
+  msg('');
+  try{
+    if(!circle.id)await(signP||signIn());
+    const j=await meApi({do:'peek',code:c});
+    if(!j.nm){msg(t('This link no longer adds a friend.'));return}
+    if(j.friend){msg(t('You and {0} are friends already.',cleanName(j.nm)));return}
+    inp.value='';ask={code:c,nm:cleanName(j.nm)||'?'};askBack='s-friends';if(!$('s-friends').hidden)showScreen('s-friend');
+  }catch(e){msg(t('That didn’t work. Check your internet connection and try again.'))}
+}
+function endAsk(){const to=askBack;ask=askBack=null;store('sw-f',null);if(to)showScreen(to);else showMenuStart()}
+let addBusy=false;
+async function addFriend(){
+  if(!ask||addBusy)return;addBusy=true;
+  try{
+    const j=await meApi({do:'add',code:ask.code});
+    if(j.added){setCircle(j);notify(t('You and {0} are friends now.',cleanName(j.nm)));
+      lastAdded=j.added;if(netKind==='p2p'&&roomNS)roomNS.presence({fr:j.added}).catch(()=>{})} // tells them at once if they are online
+    else notify(t(j.full?'Your friends list is full.':'This link no longer adds a friend.'));
+    endAsk();
+  }catch(e){notify(t('That didn’t work. Check your internet connection and try again.'))}
+  addBusy=false;
+}
+let friendsSig='';
+function renderFriends(){
+  const on=new Set(lobbyPeers().map(p=>p.presence.r)),sig=JSON.stringify([circle.friends,circle.friends.map(f=>on.has(f.id))]);
+  if(sig===friendsSig)return;friendsSig=sig;
+  const box=$('friends-list');box.textContent='';
+  for(const f of [...circle.friends].sort((a,b)=>on.has(b.id)-on.has(a.id))){
+    const d=document.createElement('div'),tx=document.createElement('span'),sm=document.createElement('small'),b=document.createElement('button');
+    d.className='btn friend';sm.style.display='block';sm.textContent=t(on.has(f.id)?'Online':'Not online');tx.append(f.nm,sm);
+    b.className='btn chip';b.dataset.act='unfriend';b.dataset.id=f.id;b.textContent=t('Remove');d.append(tx,b);box.append(d);
+  }
+  if(!circle.friends.length){const p=document.createElement('p');p.textContent=t('You have no friends here yet.');box.append(p)}
+}
+const greeted=new Set();
+function friendNews(ps){ // someone in the lobby just used one of my links
+  for(const p of ps)if(!p.sameTab&&circle.id&&p.presence.fr===circle.id&&isRider(p.presence.r)&&!greeted.has(p.presence.r)){
+    greeted.add(p.presence.r);if(circle.friends.some(f=>f.id===p.presence.r))continue;
+    signIn().then(ok=>{const f=ok&&circle.friends.find(f=>f.id===p.presence.r);if(f)notify(t('You and {0} are friends now.',f.nm))});
+  }
+}
+function scopeTabs(id){for(const b of $(id).children)b.classList.toggle('on',b.dataset.act===scope)}
+function setScope(v){scope=v;if(!$('s-board').hidden)showBoard();else updateLobbyUI()}
+// a code that carries this rider into the installed app on iOS, which has its own storage
+let moveReq=0;
+function showMoveCode(){
+  const req=++moveReq;$('inst-move').hidden=true;
+  if(!IS_IOS||instEvt||!myName||!/Safari\//.test(navigator.userAgent))return;
+  (async()=>{
+    if(!circle.id&&!await(signP||signIn()))return;
+    const j=await meApi({do:'move',done:[...doneSet]});if(req!==moveReq||!/^[A-Z2-9]{8}$/.test(j.code))return;
+    $('inst-code').textContent=j.code.slice(0,4)+' '+j.code.slice(4);$('inst-move').hidden=false;$('inst-fresh').hidden=true;
+  })().catch(()=>{});
+}
+async function takeRider(){
+  const code=$('move-in').value.toUpperCase().replace(/[^A-Z0-9]/g,''),msg=$('move-msg');msg.textContent='';
+  if(code.length!==8){msg.textContent=t('This code doesn’t work. Get a new one in the browser.');return}
+  try{
+    const j=await meApi({do:'take',code});
+    if(!/^[a-z0-9]{32}$/.test(j.key||'')){msg.textContent=t('This code doesn’t work. Get a new one in the browser.');return}
+    riderKey=j.key;store('sw-key',riderKey);store('sw-old',null);
+    for(const id of Array.isArray(j.done)?j.done:[])if(LEVELS.some(l=>l.id===id))doneSet.add(id);
+    store('sw-done',JSON.stringify([...doneSet]));setNick(j.nm);showMenuStart();
+  }catch(e){msg.textContent=t(/ 400$/.test(e.message)?'This code doesn’t work. Get a new one in the browser.':'That didn’t work. Check your internet connection and try again.')}
+}
 function peerName(p){
   if(netKind==='p2p')return Promise.resolve(cleanName(p&&p.presence&&p.presence.nm)||t('Someone'));
   return nameOf(p&&p.by);
@@ -1767,7 +1962,7 @@ function startNet(gr,code,role,ix){
   resetAll();mode='online';myIdx=ix;
   net={room:gr,code,role,ix,ep:0,seenEp:null,partner:null,partnerName:t('Your partner'),lastPartner:null,waitT:0,rtt:null,rd:false,myPeer:null,pingT:0,pendingResume:null,uiT:0};
   state='ready';
-  gr.presence({role,ix,rd:0,nm:myName}).catch(()=>{});
+  gr.presence({role,ix,rd:0,nm:myName,r:circle.id}).catch(()=>{});
   gr.on('ev',onEv,()=>{});
   gr.onPeers(onGamePeers,()=>{});
 }
@@ -1790,6 +1985,7 @@ function leaveOnline(){
   if(roomNS&&netKind==='p2p')roomNS.presence({rq:null}).catch(()=>{});outReq=null;
   resetAll();mode='menu';$('wait').hidden=true;showScreen('s-online');
 }
+const partnerRider=()=>{const p=partnerPeer(),r=p&&p.presence&&p.presence.r;return isRider(r)?r:null};
 const partnerPeer=()=>net&&net.partner?net.room.peers().find(p=>p.peer===net.partner)||null:null;
 function onGamePeers(){
   if(!net)return;
@@ -1901,16 +2097,19 @@ function netTick(dt){
 // after the name (and on every start until it is done or skipped): offer the tutorial before the title screen.
 // sw-tut: '1' finished, 'skip' skipped (owner: new players and players who never saw it get the choice)
 function showMenuStart(){let v=null;try{v=localStorage.getItem('sw-tut')}catch(e){}showScreen(v?'s-title':'s-tut')}
-const SCREENS=['s-name','s-tut','s-title','s-levels','s-online','s-ready','s-board','s-end'];
+const SCREENS=['s-name','s-friend','s-friends','s-tut','s-title','s-levels','s-online','s-ready','s-board','s-end'];
 let focusIdx=0;
 function menuOpen(){if(!$('install').hidden)return $('install');if(!$('wait').hidden)return $('wait');if(!$('pause').hidden)return $('pause');for(const s of SCREENS)if(!$(s).hidden)return $(s);return null}
 function showScreen(id){
+  if(ask&&!askBack&&(id==='s-title'||id==='s-tut'))id='s-friend'; // opened with a friend's link: answer that first
+  if(id==='s-friend'){$('friend-ask').textContent=t('{0} wants to be friends',ask.nm);$('friend-add').textContent=t('Add {0}',ask.nm);$('friend-app').hidden=!IS_IOS||IS_STANDALONE}
+  if(id==='s-friends'){friendsSig='';$('friends-msg').hidden=true;refreshCircle()}
   for(const s of SCREENS)$(s).hidden=s!==id;
   updateLobbyUI();
   if(!id&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(!id)return;
   if(id==='s-ready')renderReady();
-  if(id==='s-online')updateOnlineAvail();
+  if(id==='s-online'){updateOnlineAvail();refreshCircle()}
   if(id==='s-title')checkUpdate();
   // menus start on their first button; the password screen starts in its text field
   requestAnimationFrame(()=>{const m=$(id),f=focusables(m);setFocus(m,id==='s-pass'||id==='s-name'?0:Math.max(0,(f.some(x=>x.classList.contains('on'))?f.findIndex(x=>x.classList.contains('on')):f.findIndex(x=>x.tagName==='BUTTON'&&!x.classList.contains('chip')&&!x.classList.contains('update')))))});
@@ -1919,7 +2118,10 @@ const focusables=m=>[...m.querySelectorAll('button:not([disabled]):not([data-ski
 function setFocus(m,i){const f=focusables(m);if(!f.length)return;focusIdx=mod(i,f.length);f.forEach((b,j)=>b.classList.toggle('focus',j===focusIdx));try{f[focusIdx].focus({preventScroll:true});f[focusIdx].scrollIntoView({block:'nearest'})}catch(e){}}
 function curFocus(m){const f=focusables(m),i=f.indexOf(document.activeElement);return i>=0?i:Math.min(focusIdx,f.length-1)}
 function navMove(m,dir){
-  if(m.id==='s-board'&&(dir==='l'||dir==='r')){boardStep(dir==='l'?-1:1);return} // left / right change the level
+  if(m.id==='s-board'&&(dir==='l'||dir==='r')){
+    const a=document.activeElement,to=a&&a.closest('.seg')&&(dir==='l'?a.previousElementSibling:a.nextElementSibling); // first across the tabs
+    if(to){setFocus(m,focusables(m).indexOf(to));return}
+    boardStep(dir==='l'?-1:1);return} // left / right change the level
   if(m.id==='s-ready'&&(dir==='l'||dir==='r')&&net&&net.role==='host'){readyStep(dir==='l'?-1:1);return}
   const f=focusables(m),i=curFocus(m);
   // move to the nearest item in that direction (grids like the level picker); when nothing lies that way,
@@ -2005,7 +2207,8 @@ function updateCount(){ // the green dot and the count: big on the menus, small 
 }
 function updateLobbyUI(){
   const on=lobbyOn()&&roomNS.connected(),ps=lobbyPeers();
-  updateCount();
+  updateCount();friendNews(ps);
+  if(!$('s-friends').hidden)renderFriends();
   // the Online screen's list
   if(!$('s-online').hidden)renderPeople(ps,on);
   // requests to me: one card each, until the asker takes it back or I answer
@@ -2029,9 +2232,12 @@ function updateLobbyUI(){
     if(why){notify(why);leaveOnline()}
   }
 }
-function renderPeople(ps,on){
+function renderPeople(ps,on){ // "My circle": friends, then friends of friends; "Everyone": one list
+  scopeTabs('online-scope');
   const others=ps.filter(p=>!p.sameTab).sort((a,b)=>cleanName(a.presence.nm).localeCompare(cleanName(b.presence.nm)));
-  const sig=on+'|'+myName+'|'+others.map(p=>p.peer+':'+p.presence.nm+':'+JSON.stringify(p.presence.a||null)).join('|');
+  const near=new Set(circle.friends.map(f=>f.id)),far=new Map(circle.fof.map(f=>[f.id,f.via]));
+  const groups=scope==='everyone'?[['',others]]:[['Friends',others.filter(p=>near.has(p.presence.r))],['Friends of friends',others.filter(p=>far.has(p.presence.r))]];
+  const sig=on+'|'+scope+'|'+myName+'|'+groups.map(([h,l])=>h+l.map(p=>p.peer+':'+p.presence.nm+':'+far.get(p.presence.r)+':'+JSON.stringify(p.presence.a||null)).join('|')).join('||');
   if(sig===peopleSig)return;peopleSig=sig;
   const box=$('people');box.textContent='';
   const row=(tag,name,act,peer,old)=>{const b=document.createElement(tag);b.className='btn person'+(tag==='div'?' me':'');
@@ -2039,8 +2245,12 @@ function renderPeople(ps,on){
     if(tag==='button'){b.dataset.act='ask';b.dataset.peer=peer;b.dataset.name=name;b.disabled=!!old;const a=document.createElement('span');a.className='ask';a.textContent=t('Ask to play');b.append(a)}
     box.append(b)};
   if(on)row('div',t('{0} (you)',myName),actText(activity()));
-  for(const p of others)row('button',cleanName(p.presence.nm),actText(p.presence.a),p.peer,!p.presence.a);
-  $('people-empty').hidden=!on||others.length>0;
+  for(const [h,l] of groups){
+    if(h&&l.length){const e=document.createElement('h3');e.textContent=t(h);box.append(e)}
+    for(const p of l)row('button',cleanName(p.presence.nm),(h==='Friends of friends'?t('Friend of {0}',far.get(p.presence.r))+' · ':'')+actText(p.presence.a),p.peer,!p.presence.a);
+  }
+  $('people-empty').textContent=t(scope==='circle'&&others.length?'Nobody from your circle is online. Look under Everyone or invite a friend.':'Nobody else is online right now. Send a friend the link.');
+  $('people-empty').hidden=!on||groups.some(([,l])=>l.length);
   const m=$('s-online'),f=focusables(m);f.forEach((b,j)=>b.classList.toggle('focus',j===Math.min(focusIdx,f.length-1)));
 }
 async function askToPlay(peer,name){
@@ -2100,14 +2310,17 @@ document.addEventListener('click',e=>{
 });
 // The installed app has no address bar to copy the link from. Phones and tablets open the system's share sheet, desktops
 // copy the link. A controller press doesn't count as a tap for the browser, so both can be refused: then show the link.
-const GAME_URL='https://swellrider.app/';
+// Every share makes a new link that adds one friend (newInvite); later it is a plain link to the game (owner).
+// A local test copy shares links to itself.
+const GAME_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?location.href:'https://swellrider.app/';
 async function shareGame(){
+  const url=myName?newInvite():GAME_URL;
   if(!IS_DESKTOP&&navigator.share){
-    try{await navigator.share({title:'Swellrider',text:t('Ride with me in Swellrider!'),url:GAME_URL});return}
+    try{await navigator.share({title:'Swellrider',text:t('Ride with me in Swellrider!'),url});return}
     catch(e){if(e&&e.name==='AbortError')return} // closed the share sheet
   }
-  try{await navigator.clipboard.writeText(GAME_URL);notify(t('Link copied. Send it to a friend!'))}
-  catch(e){notify(t('Send your friends this link: {0}','swellrider.app'))}
+  try{await navigator.clipboard.writeText(url);notify(t('Link copied. Send it to a friend!'))}
+  catch(e){notify(t('Send a friend this link: {0}',url.replace(/^https:\/\//,'')))}
 }
 const ACT={
   namego(){const n=cleanName($('name-in').value);if(!n){$('name-in').focus();return}setNick(n);showMenuStart()},
@@ -2126,6 +2339,16 @@ const ACT={
   online(){showScreen('s-online');if(netKind==='p2p-lazy')startP2P()},
   reload(){location.reload()},
   share(){shareGame()},
+  friends(){showScreen('s-friends')},
+  friendadd(){addFriend()},
+  friendno(){endAsk()},
+  friendcopy(){navigator.clipboard.writeText(linkFor(ask.code)).then(()=>notify(t('Link copied.')),()=>notify(linkFor(ask.code)))},
+  paste(){pasteLink()},
+  unfriend(b){if(!b.dataset.sure){b.dataset.sure='1';b.textContent=t('Sure?');setTimeout(()=>{delete b.dataset.sure;b.textContent=t('Remove')},4000);return} // removing goes both ways, so it asks
+    b.disabled=true;meApi({do:'remove',id:b.dataset.id}).then(setCircle,()=>{b.disabled=false;notify(t('That didn’t work. Check your internet connection and try again.'))})},
+  circle(){setScope('circle')},
+  everyone(){setScope('everyone')},
+  take(){takeRider()},
   ask(b){askToPlay(b.dataset.peer,b.dataset.name||t('someone'))},
   accept(b){acceptRequest(b.dataset.c,b.dataset.name||t('someone'))},
   decline(b){declineRequest(b.dataset.c)},
@@ -3092,6 +3315,7 @@ function showInstall(){
   $('inst-go').hidden=!instEvt;$('inst-fs').hidden=!!instEvt||!IS_ANDROID||!document.fullscreenEnabled||!!document.fullscreenElement;
   setBtn('inst-later',t(instEvt?'Not now':'Got it'),instEvt?'close':'check');
   $('inst-fresh').hidden=!IS_IOS||!doneSet.size; // a Home Screen app on iOS has its own storage
+  showMoveCode();
   $('install').hidden=false;requestAnimationFrame(()=>setFocus($('install'),0));
 }
 const hideInstall=()=>{$('install').hidden=true};

@@ -127,4 +127,76 @@ for (let i = 0; i < 12; i++) await post({level: 'Moonswell', a: 'p' + i, b: 'q',
 j = await (await get('Moonswell')).json(); assert.equal(j.top.length, 10); assert.equal(j.top[0].t, 100); ok('top 10 only, fastest first');
 j = await (await post({level: 'Moonswell', a: 'p11', b: 'q', t: 200})).json(); assert.equal(j.rank, 12); ok('rank given even outside the top 10');
 
+
+// ---- riders and friends ----
+const K = c => c.repeat(32), INV = s => (s + 'ABCDEFGHJK').slice(0, 10);
+const me = async (key, act, more = {}, origin = ORIGIN) => {
+  const res = await worker.fetch(new Request('https://hub.example/me', {method: 'POST', body: JSON.stringify({key: key && K(key), do: act, ...more}), headers: {'content-type': 'text/plain', ...(origin ? {Origin: origin} : {})}}), env);
+  return res.status === 200 ? res.json() : {status: res.status};
+};
+const names = l => l.map(r => r.nm).join(' ');
+assert.equal((await me('a', 'hello', {nm: 'Ann'}, 'https://evil.example')).status, 403); ok('friends: foreign origin refused');
+assert.equal((await me('a', 'invite', {code: INV('A')})).status, 400); ok('unknown riders can do nothing before hello');
+let ann = await me('a', 'hello', {nm: 'Ann'}); assert.match(ann.id, /^[a-f0-9]{20}$/); assert.equal(ann.friends.length, 0); ok('a new rider starts without friends');
+await me('b', 'hello', {nm: 'Bob'}); await me('c', 'hello', {nm: 'Cid'}); await me('d', 'hello', {nm: 'Dee'});
+assert.deepEqual(await me('a', 'invite', {code: INV('A')}), {ok: 1});
+assert.deepEqual(await me('a', 'peek', {code: INV('A')}), {used: 1}); ok('your own link does nothing');
+assert.deepEqual(await me('b', 'peek', {code: INV('A')}), {nm: 'Ann', friend: 0}); assert.deepEqual(await me('b', 'peek', {code: INV('A')}), {nm: 'Ann', friend: 0}); ok('opening a link does not use it up');
+j = await me('b', 'add', {code: INV('A')}); assert.equal(names(j.friends), 'Ann'); assert.equal(j.added, ann.id);
+assert.equal(names((await me('a', 'hello', {nm: 'Ann'})).friends), 'Bob'); ok('adding makes both friends');
+assert.deepEqual(await me('c', 'peek', {code: INV('A')}), {used: 1}); assert.deepEqual(await me('c', 'add', {code: INV('A')}), {used: 1});
+assert.equal((await me('c', 'hello', {nm: 'Cid'})).friends.length, 0); ok('a link works for one friend only');
+assert.equal((await me('b', 'add', {code: INV('A')})).nm, 'Ann'); ok('the same rider repeating the add is fine');
+assert.deepEqual(await me('c', 'peek', {code: INV('Z')}), {used: 1}); assert.equal((await me('c', 'peek', {code: 'nope'})).status, 400); ok('unknown and odd links');
+await me('b', 'invite', {code: INV('B')}); await me('c', 'add', {code: INV('B')});
+await me('c', 'invite', {code: INV('C')}); await me('d', 'add', {code: INV('C')});
+j = await me('a', 'hello', {nm: 'Ann'}); assert.equal(names(j.friends), 'Bob'); assert.deepEqual(j.fof.map(r => [r.nm, r.via]), [['Cid', 'Bob']]); ok('friends of friends, but not one step further');
+const idOf = async (k, nm) => (await me(k, 'hello', {nm})).id, bob = await idOf('b', 'Bob'), cid = await idOf('c', 'Cid'), dee = await idOf('d', 'Dee');
+
+// circle leaderboard
+await post({level: 'Gale', a: 'Dee', b: 'Zed', t: 50, ra: dee}); await post({level: 'Gale', a: 'Cid', b: 'Dee', t: 60, ra: cid, rb: dee});
+await post({level: 'Gale', a: 'Ann', b: 'Bob', t: 70, ra: ann.id, rb: bob}); await post({level: 'Gale', a: 'No', b: 'Ids', t: 40, ra: 'junk'});
+j = await me('a', 'board', {level: 'Gale'}); assert.deepEqual(j.top.map(e => e.t), [60, 70]); ok('circle board: a pair counts when one of them is in the circle');
+assert.equal((await (await get('Gale')).json()).top.length, 4); ok('everyone board still has all');
+assert.equal((await me('a', 'board', {level: '<x>'})).status, 400); ok('circle board checks the level');
+
+// removing
+j = await me('a', 'remove', {id: bob}); assert.equal(j.friends.length + j.fof.length, 0);
+assert.equal(names((await me('b', 'hello', {nm: 'Bob'})).friends), 'Cid'); ok('removing goes both ways');
+j = await me('b', 'add', {code: INV('A')}); assert.equal(names(j.friends), 'Cid'); ok('an old used link does not undo a removal');
+await me('a', 'invite', {code: INV('AA')}); await me('b', 'add', {code: INV('AA')});
+assert.equal(names((await me('a', 'hello', {nm: 'Ann'})).friends), 'Bob'); ok('a new link does');
+
+// founders: everyone who played before
+for (const [k, nm] of [['e', 'Eva'], ['f', 'Fay'], ['g', 'Gus']]) await me(k, 'hello', {nm, old: true});
+j = await me('e', 'hello', {nm: 'Eva', old: true}); assert.equal(names(j.friends), 'Fay Gus'); ok('everyone who played before is friends');
+await me('a', 'hello', {nm: 'Ann', old: true}); assert.equal(names((await me('a', 'hello', {nm: 'Ann'})).friends), 'Bob'); ok('an existing rider cannot turn into a founder');
+await me('g', 'invite', {code: INV('G')}); await me('d', 'add', {code: INV('G')});
+j = await me('d', 'hello', {nm: 'Dee'}); assert.equal(names(j.friends), 'Cid Gus'); assert.deepEqual(j.fof.map(r => r.nm + '/' + r.via), ['Bob/Cid', 'Eva/Gus', 'Fay/Gus']); ok('a founder\'s friend sees the other founders');
+j = await me('e', 'hello', {nm: 'Eva'}); assert.deepEqual(j.fof.map(r => r.nm + '/' + r.via), ['Dee/Gus']); ok('founders see each other\'s friends');
+const fay = await idOf('f', 'Fay'); j = await me('e', 'remove', {id: fay}); assert.equal(names(j.friends), 'Gus'); assert.equal(names(j.fof), 'Dee'); ok('a removed founder is gone, not a friend of a friend');
+board.since = 0; await me('h', 'hello', {nm: 'Hal', old: true}); assert.equal((await me('h', 'hello', {nm: 'Hal'})).friends.length, 0); ok('no new founders after 90 days');
+
+await me('e', 'invite', {code: INV('EE')}); assert.deepEqual(await me('g', 'peek', {code: INV('EE')}), {nm: 'Eva', friend: 1}); ok('a link from someone who is a friend already');
+
+// links kept
+for (let i = 0; i < 105; i++) board.me(bob, {do: 'invite', code: 'BB' + [...String(1000 + i)].map(d => 'ABCDEFGHJK'[d]).join('') + 'MMMM'});
+assert.equal(board.rows('SELECT COUNT(*) AS n FROM invites WHERE rider = ? AND used IS NULL', bob)[0].n, 100); assert.deepEqual(await me('d', 'peek', {code: 'BBBBAEMMMM'}), {nm: 'Bob', friend: 0}); ok('only the newest 100 unused links are kept');
+
+// moving into the installed app
+let mv = await me('a', 'move', {done: ['First Swell', '<x>', 5]}); assert.match(mv.code, /^[A-Z2-9]{8}$/);
+const mv2 = await me('a', 'move', {done: ['First Swell', '<x>', 5]}); assert.deepEqual(await me(null, 'take', {code: mv.code}), {used: 1}); ok('a newer move code replaces the older one');
+assert.deepEqual(await me(null, 'take', {code: mv2.code}), {key: K('a'), nm: 'Ann', done: ['First Swell']}); assert.deepEqual(await me(null, 'take', {code: mv2.code}), {used: 1}); ok('a move code brings the rider over, once');
+mv = await me('a', 'move', {}); board.sql.exec('UPDATE moves SET at = at - 3600001'); assert.deepEqual(await me(null, 'take', {code: mv.code}), {used: 1}); ok('a move code runs out after an hour');
+
+// a leaderboard from before friends: kept, and its times count as ridden by founders
+const oldSql = await mockSqlStorage();
+oldSql.exec('CREATE TABLE runs(level TEXT NOT NULL, pair TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, t REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(level, pair))');
+oldSql.exec("INSERT INTO runs VALUES('Gale', 'x\ny', 'X', 'Y', 90, 1)");
+const up = new Board({storage: {sql: oldSql}}, {}), [f1, n1] = ['1', '2'].map(c => c.repeat(20));
+up.me(f1, {do: 'hello', nm: 'Old', old: true}); up.me(n1, {do: 'hello', nm: 'New'});
+up.submit('Gale', 'P', 'Q', 80);
+assert.deepEqual(up.me(f1, {do: 'board', level: 'Gale'}).top.map(e => e.a), ['X']); assert.equal(up.me(n1, {do: 'board', level: 'Gale'}).top.length, 0); assert.equal(up.top('Gale').length, 2); ok('old times show in the founders\' circle');
+new Board({storage: {sql: oldSql}}, {}); assert.equal(up.top('Gale').length, 2); ok('starting again changes nothing');
+
 console.log('ALL PASSED', n);
